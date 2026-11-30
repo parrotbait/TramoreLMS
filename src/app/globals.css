@@ -22,3 +22,29 @@ body {
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     -webkit-tap-highlight-color: transparent;
 }
+
+/* Confetti for “You’re through!” (src/components/ResultReveal.tsx). Falls once and fades. */
+@keyframes confetti-fall {
+    0% {
+        transform: translate3d(0, -10vh, 0) rotate(0deg);
+        opacity: 1;
+    }
+    85% {
+        opacity: 1;
+    }
+    100% {
+        transform: translate3d(var(--confetti-drift, 0), 105vh, 0) rotate(var(--confetti-spin, 540deg));
+        opacity: 0;
+    }
+}
+
+@keyframes reveal-pop {
+    0% {
+        transform: scale(0.85);
+        opacity: 0;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}

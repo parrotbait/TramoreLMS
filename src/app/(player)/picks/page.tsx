@@ -2,7 +2,7 @@
 
 import { PicksReveal } from '@/components/PicksReveal'
 import { loadPlayerPage } from '@/player/load'
-import { buildPicksReveal, latestRevealedWeek } from '@/view-models/picks-reveal'
+import { buildPicksReveal, picksTabs } from '@/view-models/picks-reveal'
 
 interface PicksPageProps {
     readonly searchParams: Promise<{ readonly week?: string }>
@@ -23,14 +23,10 @@ export default async function PicksPage({ searchParams }: PicksPageProps) {
         )
     }
 
-    // Only weeks whose cut-off has passed have picks to show. Next week stays out of sight until then.
-    const revealedWeek = latestRevealedWeek(page.context, page.currentWeek)
-    const requested = Number((await searchParams).week)
-    const weekNumber = Number.isInteger(requested) && requested >= 1 && requested <= revealedWeek
-        ? requested
-        : revealedWeek
-    const weekLinks = Array.from({ length: revealedWeek }, (_, index) => {
-        return { weekNumber: index + 1, href: `/picks?week=${index + 1}` }
+    const tabs = picksTabs(page.context, page.currentWeek, Number((await searchParams).week))
+    const weekNumber = tabs.selectedWeek
+    const weekLinks = tabs.weekNumbers.map((number) => {
+        return { weekNumber: number, href: `/picks?week=${number}` }
     })
 
     return (

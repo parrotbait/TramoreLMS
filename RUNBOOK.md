@@ -10,7 +10,7 @@ Last checked: 2026-11-17.
 
 | Service | What it does | Account |
 |---|---|---|
-| Vercel (Hobby) | Hosts the site at `https://tramorelastmanstanding.vercel.app`. Deploys each push to `main`. Runs a daily cron that only calls the tick if cron-job.org has missed it. It does not back up data. | Move to the club (section 9) |
+| Vercel (Hobby) | Hosts the site at `https://tramorelastmanstanding.ie`. Deploys each push to `main`. Runs a daily cron that only calls the tick if cron-job.org has missed it. It does not back up data. | Move to the club (section 9) |
 | Neon Postgres | The database, `last-man-standing-db`, London region. Connected to the Vercel project for Production only. | Move to the club |
 | cron-job.org | Calls `/api/cron/tick` every 10 minutes. This is the main clock. Also calls `/api/cron/backup` every 6 hours. | Move to the club |
 | Vercel Blob | A private store that holds the encrypted database backups for 30 days (section 6, “Backups”). | Moves with the Vercel project |
@@ -44,8 +44,8 @@ Set these in Vercel, under Project → Settings → Environment Variables, for P
 | Name | What it is |
 |---|---|
 | `POSTGRES_URL` | The Neon connection string. The Neon integration sets it. |
-| `SITE_URL` | `https://tramorelastmanstanding.vercel.app`. Used in emails and WhatsApp text. |
-| `SITE_ALIASES` | Other addresses for the same site, comma-separated, for example `tramorelastmanstanding.ie`. A player who starts on one of these stays on it through payment and sign-in. Without it, they are sent back to `SITE_URL`, and the sign-in after payment fails because the cookie belongs to the other address. |
+| `SITE_URL` | `https://tramorelastmanstanding.ie`. Used in emails and WhatsApp text. |
+| `SITE_ALIASES` | Other addresses for the same site, comma-separated, for example `www.tramorelastmanstanding.ie`. A player who starts on one of these stays on it through payment and sign-in. Without it, they are sent back to `SITE_URL`, and the sign-in after payment fails because the cookie belongs to the other address. |
 | `ADMIN_EMAILS` | Admin addresses, separated by commas. Checked on every admin request. A change takes effect at once. These addresses also get an email for each alert, and a “New player” email each time a player joins and has paid (online, or added by hand). |
 | `CRON_SECRET` | At least 32 characters. cron-job.org and Vercel Cron send it as `Authorization: Bearer …`. Make one with `openssl rand -hex 32`. |
 | `FOOTBALL_DATA_TOKEN` | The football-data.org API token. |
@@ -207,7 +207,7 @@ Neon also keeps its own short history for undoing a mistake. Check how far back 
 3. **Make the Blob store.** In Vercel, go to the project → Storage → Create → Blob. Choose **Private**. Connect it to the project for Production. Vercel adds `BLOB_READ_WRITE_TOKEN` for you.
 4. **Add the public key.** In Vercel → Settings → Environment Variables, add `BACKUP_PUBLIC_KEY` for Production. Paste the public key from your clipboard (or the whole contents of `lms-backup-public-<date>.pem`), including the BEGIN and END lines. Then redeploy.
 5. **Add the job on cron-job.org.**
-   - Address: `https://tramorelastmanstanding.vercel.app/api/cron/backup`
+   - Address: `https://tramorelastmanstanding.ie/api/cron/backup`
    - Method: GET
    - Header: `Authorization: Bearer <CRON_SECRET>`, the same as the tick job.
    - Schedule: every 6 hours.
@@ -306,7 +306,7 @@ Do this once, on the live site, before you share the link. Tick each line.
 ### Settings
 
 - [ ] All variables in section 2 are set in Vercel for Production. `EMAIL_TRANSPORT` is `gmail`. `ENABLE_PREVIEW` is not set.
-- [ ] Stripe is in live mode. The webhook endpoint is `https://tramorelastmanstanding.vercel.app/api/stripe/webhook`, with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired` and `checkout.session.async_payment_failed`.
+- [ ] Stripe is in live mode. The webhook endpoint is `https://tramorelastmanstanding.ie/api/stripe/webhook`, with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired` and `checkout.session.async_payment_failed`.
 - [ ] All migrations are applied to Neon (section 6).
 - [ ] The admin home page says “✓ Last backup … ago”, the backup job is on cron-job.org every 6 hours, and you have restored one into a scratch database at least once (section 6, “Backups”).
 - [ ] cron-job.org calls `/api/cron/tick` every 10 minutes with the `Authorization: Bearer <CRON_SECRET>` header. The last run returned 200.

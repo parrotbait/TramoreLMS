@@ -32,6 +32,29 @@ export function latestRevealedWeek(context: ViewContext, latestOpenWeek: number)
     return Math.max(...passed)
 }
 
+/**
+ * The tabs on the Picks page, and the week it opens on.
+ *
+ * There is a tab for every week that has opened, so Week 2 is there as soon as
+ * Week 1 has settled and Week 2 opens. Its picks stay behind a lock until its
+ * own cut-off. The page opens on the latest week whose cut-off has passed, or on
+ * the week asked for if that is a tab.
+ */
+export function picksTabs(
+    context: ViewContext,
+    latestOpenWeek: number,
+    requestedWeek: number,
+): { readonly selectedWeek: number; readonly weekNumbers: readonly number[] } {
+    const isTab = Number.isInteger(requestedWeek) && requestedWeek >= 1 && requestedWeek <= latestOpenWeek
+
+    return {
+        selectedWeek: isTab ? requestedWeek : latestRevealedWeek(context, latestOpenWeek),
+        weekNumbers: Array.from({ length: latestOpenWeek }, (_, index) => {
+            return index + 1
+        }),
+    }
+}
+
 export interface RevealedPlayer {
     readonly name: string
     readonly auto: boolean

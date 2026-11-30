@@ -763,6 +763,27 @@ describe('telling the admins about a new player', () => {
         expect(adminMessages(mailer)).toEqual([])
     })
 
+    it('emails the admins when a player buys back in, once, with who and how much', async () => {
+        const { environment, activeEntry, paid, mailer } = await rig()
+        const withAdmins = { ...environment(), adminEmails: ADMINS }
+        const active = await activeEntry('Aoife', 'aoife@example.ie')
+        await beginCheckout(environment(), active.entryId, 'buyback')
+        mailer.sent.length = 0
+        const command = paid(active.entryId, 'cs_test_2', { paymentKind: 'buyback', amountCents: BUYBACK_FEE_CENTS })
+
+        await confirmPayment(withAdmins, command)
+        await confirmPayment(withAdmins, command)
+
+        const messages = mailer.sent.filter((message) => {
+            return message.subject.startsWith('Buy-back')
+        })
+        expect(messages).toHaveLength(1)
+        expect(messages[0]?.to).toBe('boss@example.ie, helper@example.ie')
+        expect(messages[0]?.subject).toBe('Buy-back: Aoife · Last Man Standing')
+        expect(messages[0]?.text).toContain('has bought back in')
+        expect(messages[0]?.text).toContain('Paid €5.00 by card.')
+    })
+
     it('sends nothing when no admin addresses are set', async () => {
         const { environment, enter, paid, mailer } = await rig()
         const started = await enter('Aoife', 'aoife@example.ie')

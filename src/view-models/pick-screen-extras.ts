@@ -5,7 +5,7 @@
 // do nothing, and why you are out. Pure, so each one is tested.
 
 import { availableTeams } from '@/engine'
-import type { EntryId, TeamId } from '@/engine'
+import type { EntryId, EntryWeek, TeamId } from '@/engine'
 
 import { fixtureScoreLabel, fixturesOf, teamNameOf } from './context'
 import type { ViewContext } from './context'
@@ -119,4 +119,89 @@ export function crowdLines(crowd: Crowd, yourTeamName: string | null): readonly 
     }
 
     return lines
+}
+
+export type SettledResultKind =
+    | 'through'
+    | 'out'
+    | 'staysIn'
+
+/** How the player’s last settled week went. Shown once, the first time they come back to it. */
+export interface SettledResult {
+    /** Stays the same for this player and this week, so the screen can show it just once. */
+    readonly key: string
+    readonly week: number
+    readonly kind: SettledResultKind
+    readonly headline: string
+    readonly detail: string
+}
+
+/**
+ * The result of the most recent week that has settled, for this player.
+ * `null` if no week has settled yet, or the player had no game in it.
+ */
+export function settledResultOf(context: ViewContext, entryId: EntryId): SettledResult | null {
+    const week = context.standings.lastSettledWeek
+    if (week < 1) {
+        return null
+    }
+
+    const entryWeek = context.standings.entries.get(entryId)?.weeks.find((candidate) => {
+        return candidate.week === week
+    })
+    if (entryWeek === undefined || entryWeek.outcome === 'pending') {
+        return null
+    }
+
+    const key = `${entryId}:${week}`
+    if (entryWeek.reinstated) {
+        return {
+            key,
+            week,
+            kind: 'staysIn',
+            headline: 'Everyone went out',
+            detail: `Week ${week}: everyone who was in went out, so everyone stays in. Pick again for Week ${week + 1}.`,
+        }
+    }
+
+    if (entryWeek.outcome === 'out') {
+        return {
+            key,
+            week,
+            kind: 'out',
+            headline: 'You’re out',
+            detail: outCauseOf(context, entryId) ?? `You went out in Week ${week}.`,
+        }
+    }
+
+    const left = [...context.standings.entries.values()].filter((standing) => {
+        return standing.status === 'in' || standing.status === 'provisionallyOut' || standing.status === 'winner'
+    }).length
+    const game = gameLineOf(context, entryWeek)
+
+    return {
+        key,
+        week,
+        kind: 'through',
+        headline: 'You’re through!',
+        detail: `${game === '' ? `Week ${week} done.` : `Week ${week}: ${game}.`} ${left} ${left === 1 ? 'player is' : 'players are'} left.`,
+    }
+}
+
+/** For example “Man City 2–0 Fulham”. Empty if the pick had no game or no score. */
+function gameLineOf(context: ViewContext, entryWeek: Pick<EntryWeek, 'week' | 'pick'>): string {
+    const teamId = entryWeek.pick?.teamId
+    if (teamId === undefined || teamId === null) {
+        return ''
+    }
+
+    const fixture = fixturesOf(context, entryWeek.week).find((candidate) => {
+        return candidate.homeTeamId === teamId || candidate.awayTeamId === teamId
+    })
+    const score = fixture === undefined ? null : fixtureScoreLabel(fixture)
+    if (fixture === undefined || score === null) {
+        return ''
+    }
+
+    return `${teamNameOf(context, fixture.homeTeamId)} ${score} ${teamNameOf(context, fixture.awayTeamId)}`
 }

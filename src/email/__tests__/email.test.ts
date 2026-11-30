@@ -7,7 +7,7 @@ import { colours } from '@/theme/tokens'
 import { mailerFromEnv, withLogging } from '../mailer'
 import { addedEntryEmail, alertEmail, demoInviteEmail, reminderEmail, signInEmail, signUpEmail } from '../templates'
 
-const link = 'https://tramorelastmanstanding.vercel.app/auth/verify?token=abc&next=%2Fpick'
+const link = 'https://tramorelastmanstanding.ie/auth/verify?token=abc&next=%2Fpick'
 
 describe('signInEmail', () => {
     it('gives players the link and the 30-minute limit', () => {
@@ -61,7 +61,7 @@ describe('reminderEmail', () => {
 })
 
 describe('alertEmail', () => {
-    const page = 'https://tramorelastmanstanding.vercel.app/admin/alerts'
+    const page = 'https://tramorelastmanstanding.ie/admin/alerts'
 
     it('lists each alert with its competition, and links to the alerts page', () => {
         const email = alertEmail(page, [
@@ -156,6 +156,14 @@ describe('signUpEmail', () => {
         expect(email.subject).not.toContain('aoife@example.com')
     })
 
+    it('says it is a buy-back, in the subject, the words and the heading', () => {
+        const email = signUpEmail({ ...details, isBuyback: true })
+
+        expect(email.subject).toBe('Buy-back: Aoife · Last Man Standing')
+        expect(email.text).toContain('Aoife has bought back in to Last Man Standing 2026/27, for Week 2.')
+        expect(email.html).toContain('>Buy-back<')
+    })
+
     it('escapes the email in the HTML', () => {
         const email = signUpEmail({ ...details, email: 'a"<b>@x.com' })
 
@@ -244,7 +252,7 @@ describe('the shared look', () => {
     const email = signInEmail(link, 'signin')
 
     it('shows the club shield from the site, on a white badge', () => {
-        expect(email.html).toContain('https://tramorelastmanstanding.vercel.app/brand/logo-shield-email.png')
+        expect(email.html).toContain('https://tramorelastmanstanding.ie/brand/logo-shield-email.png')
         expect(email.html).toContain('#FFFFFF')
     })
 

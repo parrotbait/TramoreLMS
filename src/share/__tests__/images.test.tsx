@@ -20,7 +20,7 @@ import { picksImageModel, statusImageModel } from '../models'
 
 const settings = {
     competitionName: 'Last Man Standing 2026/27',
-    siteUrl: 'https://tramorelastmanstanding.vercel.app',
+    siteUrl: 'https://tramorelastmanstanding.ie',
     prizeCents: 30_000,
     buybackFeeCents: 500,
 }

@@ -7,7 +7,7 @@ import type { GameState } from '@/engine'
 import { afterWeek, beforeCutoff, buildState, cutoffOf } from '@/engine/testing/builder'
 
 import type { ViewContext } from '../context'
-import { latestRevealedWeek } from '../picks-reveal'
+import { latestRevealedWeek, picksTabs } from '../picks-reveal'
 
 function contextOf(state: GameState, now: Date): ViewContext {
     return {
@@ -55,5 +55,34 @@ describe('latestRevealedWeek', () => {
 
     it('is the latest open week when its own cut-off has passed', () => {
         expect(latestRevealedWeek(contextOf(threeWeeks, afterWeek(1)), 1)).toBe(1)
+    })
+})
+
+describe('picksTabs', () => {
+    it('has a tab for Week 2 as soon as it opens, although only Week 1 has picks to show', () => {
+        const week1Settled = new Date(cutoffOf(1).getTime() + 5 * 60 * 60 * 1000)
+
+        const tabs = picksTabs(contextOf(threeWeeks, week1Settled), 2, Number.NaN)
+
+        expect(tabs.weekNumbers).toEqual([1, 2])
+        expect(tabs.selectedWeek).toBe(1)
+    })
+
+    it('lets the player open the Week 2 tab, which is still locked', () => {
+        const week1Settled = new Date(cutoffOf(1).getTime() + 5 * 60 * 60 * 1000)
+
+        expect(picksTabs(contextOf(threeWeeks, week1Settled), 2, 2).selectedWeek).toBe(2)
+    })
+
+    it('ignores a week that has not opened, or a nonsense one', () => {
+        const context = contextOf(threeWeeks, new Date(cutoffOf(1).getTime() + 60 * 1000))
+
+        expect(picksTabs(context, 2, 3).selectedWeek).toBe(1)
+        expect(picksTabs(context, 2, 0).selectedWeek).toBe(1)
+        expect(picksTabs(context, 2, 1.5).selectedWeek).toBe(1)
+    })
+
+    it('has just one tab before Week 2 opens', () => {
+        expect(picksTabs(contextOf(threeWeeks, beforeCutoff(1)), 1, Number.NaN).weekNumbers).toEqual([1])
     })
 })

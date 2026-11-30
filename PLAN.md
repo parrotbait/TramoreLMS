@@ -424,7 +424,7 @@ The owner’s standards are written for Swift. They are applied to TypeScript as
 
 Done:
 
-- Site address: `https://tramorelastmanstanding.vercel.app` (Vercel Hobby, production domain). Use it for `SITE_URL`, the cron-job.org job (`/api/cron/tick`) and the Stripe webhook.
+- Site address: `https://tramorelastmanstanding.ie` (Vercel Hobby, production domain). Use it for `SITE_URL`, the cron-job.org job (`/api/cron/tick`) and the Stripe webhook.
 - Repository: `github.com/parrotbait/TramoreLMS`, private.
 
 - Club colours and logo. See section 3a.

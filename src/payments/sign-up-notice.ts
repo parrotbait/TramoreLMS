@@ -1,7 +1,7 @@
 // Created by Claude driven by Eddie Long on 2026-11-18.
 //
-// Tells the admins when a player joins. One email per player, sent when the
-// entry becomes active: after a Stripe payment is confirmed, or when an admin
+// Tells the admins when a player joins, or buys back in. One email each. A new
+// player’s email is sent when the entry becomes active: after a Stripe payment is confirmed, or when an admin
 // adds a cash or Revolut player. Demos never take entries, so they send none.
 //
 // A failed email must never undo a sign-up, so this never throws. It logs
@@ -40,7 +40,13 @@ export interface SignUpNoticeEnvironment {
 /** Returns `true` if an email went out. */
 export async function notifyAdminsOfSignUp(
     environment: SignUpNoticeEnvironment,
-    signUp: { readonly entryId: string; readonly method: SignUpMethod; readonly amountCents: number },
+    signUp: {
+        readonly entryId: string
+        readonly method: SignUpMethod
+        readonly amountCents: number
+        /** A buy-back for Week 2, not a new player. */
+        readonly isBuyback?: boolean
+    },
 ): Promise<boolean> {
     try {
         const recipients = [...parseAdminEmails(environment.adminEmails)]
@@ -79,6 +85,7 @@ export async function notifyAdminsOfSignUp(
                 paidBy: METHOD_LABELS[signUp.method],
                 amountLabel: formatEuro(signUp.amountCents),
                 playerCount: active?.total ?? 1,
+                isBuyback: signUp.isBuyback === true,
                 entriesUrl: new URL(`/admin/c/${entry.competitionId}/entries`, siteUrl).toString(),
             }),
         })

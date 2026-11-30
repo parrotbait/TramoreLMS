@@ -32,7 +32,7 @@ export interface AuthEnvironment {
     readonly db: Database
     readonly mailer: Mailer
     readonly now: Date
-    /** For example https://tramorelastmanstanding.vercel.app */
+    /** For example https://tramorelastmanstanding.ie */
     readonly siteUrl: string
     /** The raw ADMIN_EMAILS value. */
     readonly adminEmails: string | undefined

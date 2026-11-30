@@ -198,12 +198,19 @@ export interface SignUpDetails {
     /** Active players in the competition now, this one included. */
     readonly playerCount: number
     readonly entriesUrl: string
+    /** A player who went out in Week 1 and paid to come back for Week 2. */
+    readonly isBuyback?: boolean
 }
 
-/** To the admins when a player joins and has paid. One email per player. */
+/** To the admins when a player joins and has paid, or buys back in. One email each. */
 export function signUpEmail(details: SignUpDetails): EmailContent {
-    const subject = `New player: ${details.displayName} · Last Man Standing`
-    const intro = `${details.displayName} has joined ${details.competitionName}.`
+    const isBuyback = details.isBuyback === true
+    const subject = isBuyback
+        ? `Buy-back: ${details.displayName} · Last Man Standing`
+        : `New player: ${details.displayName} · Last Man Standing`
+    const intro = isBuyback
+        ? `${details.displayName} has bought back in to ${details.competitionName}, for Week 2.`
+        : `${details.displayName} has joined ${details.competitionName}.`
     const contact = `Email: ${details.email}`
     const paid = `Paid ${details.amountLabel} by ${details.paidBy}.`
     const count = details.playerCount === 1 ? '1 player is in.' : `${details.playerCount} players are in.`
@@ -221,7 +228,7 @@ export function signUpEmail(details: SignUpDetails): EmailContent {
     ].join('\n')
 
     const html = emailLayout({
-        title: 'New player',
+        title: isBuyback ? 'Buy-back' : 'New player',
         anyLink: details.entriesUrl,
         body: [
             paragraph(intro, { bottom: 8 }),

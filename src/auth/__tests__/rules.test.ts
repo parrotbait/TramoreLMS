@@ -118,9 +118,9 @@ describe('tokens', () => {
 
 describe('normaliseSiteUrl', () => {
     it('adds https:// when SITE_URL has no scheme', () => {
-        expect(normaliseSiteUrl('tramorelastmanstanding.vercel.app')).toBe('https://tramorelastmanstanding.vercel.app')
-        expect(new URL('/auth/verify', normaliseSiteUrl('tramorelastmanstanding.vercel.app')).toString())
-            .toBe('https://tramorelastmanstanding.vercel.app/auth/verify')
+        expect(normaliseSiteUrl('tramorelastmanstanding.ie')).toBe('https://tramorelastmanstanding.ie')
+        expect(new URL('/auth/verify', normaliseSiteUrl('tramorelastmanstanding.ie')).toString())
+            .toBe('https://tramorelastmanstanding.ie/auth/verify')
     })
 
     it('keeps a scheme that is there, and drops spaces and a trailing slash', () => {

@@ -591,6 +591,10 @@ export async function recordBuybackAction(entryId: string, formData: FormData) {
     })
 
     await flagOwnEntry(db, admin.email, entry, 'recorded a buy-back for themselves')
+    await notifyAdminsOfSignUp(
+        { db, mailer: mailerFromEnv(), siteUrl: siteUrl(), adminEmails: process.env['ADMIN_EMAILS'] },
+        { entryId, method, amountCents, isBuyback: true },
+    )
 
     back(page, 'notice', `“${entry.displayName}” is back in for Week 2.`)
 }

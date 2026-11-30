@@ -12,7 +12,7 @@ import type { ShareSettings } from '../models'
 
 const settings: ShareSettings = {
     competitionName: 'Last Man Standing 2026/27',
-    siteUrl: 'https://tramorelastmanstanding.vercel.app/',
+    siteUrl: 'https://tramorelastmanstanding.ie/',
     prizeCents: 30_000,
     buybackFeeCents: 500,
 }
@@ -59,8 +59,8 @@ describe('reminderText (Decision 11)', () => {
     })
 
     it('links to the pick page and the rules', () => {
-        expect(text).toContain('Pick here 👉 https://tramorelastmanstanding.vercel.app/pick')
-        expect(text).toContain('Rules: https://tramorelastmanstanding.vercel.app/rules')
+        expect(text).toContain('Pick here 👉 https://tramorelastmanstanding.ie/pick')
+        expect(text).toContain('Rules: https://tramorelastmanstanding.ie/rules')
     })
 
     it('mentions the buy-back before the Week 2 cut-off', () => {
@@ -89,7 +89,7 @@ describe('statusImageModel (Decision 16)', () => {
 
     it('shows the week, the prize, the next cut-off and the site', () => {
         expect(model.subtitle).toBe('After Week 1 · PL Matchday 12')
-        expect(model.footer).toMatch(/^Prize €300\.00 · Next cut-off .+ · tramorelastmanstanding\.vercel\.app$/)
+        expect(model.footer).toMatch(/^Prize €300\.00 · Next cut-off .+ · tramorelastmanstanding\.ie$/)
     })
 
     it('counts earlier eliminations instead of naming them', () => {

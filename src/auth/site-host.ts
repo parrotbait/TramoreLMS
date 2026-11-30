@@ -1,8 +1,8 @@
 // Created by Claude driven by Eddie Long on 2026-11-25.
 //
 // Which address to send someone back to. The club may have two addresses for
-// the same site, for example tramorelastmanstanding.ie and the .vercel.app
-// one. A cookie belongs to one address. If a player starts on one address and
+// the same site, for example tramorelastmanstanding.ie and a .vercel.app
+// address. A cookie belongs to one address. If a player starts on one address and
 // we send them back on the other, the browser leaves the cookie behind and
 // they are not signed in.
 //

@@ -12,6 +12,7 @@ import type { ReactNode } from 'react'
 import { SubmitButton } from '@/components/SubmitButton'
 import type { FixtureDay, FixtureOption, HistoryItem, PickResult, PickScreenModel, TeamOption } from '@/view-models/pick-screen'
 
+import { ResultReveal } from './ResultReveal'
 import { TeamCrest } from './TeamCrest'
 import { WeekBanner } from './WeekBanner'
 
@@ -37,6 +38,8 @@ export function PickScreen({ model, pickAction, buybackAction, buybackFeeLabel }
     const [, startTransition] = useTransition()
     const [toast, setToast] = useState<Toast | null>(null)
     const router = useRouter()
+    // The week and its cut-off mean nothing to a player who is out, unless they can buy back in.
+    const isOutWithoutBuyback = model.status === 'out' && !(model.buybackAvailable && buybackAction !== undefined)
 
     // A page left open must not keep offering picks that closed while it sat there. At the
     // cut-off, and whenever the tab comes back into view, ask the server for the real state.
@@ -95,15 +98,21 @@ export function PickScreen({ model, pickAction, buybackAction, buybackFeeLabel }
 
     return (
         <div className="space-y-4">
-            <WeekBanner
-                weekNumber={model.weekNumber}
-                plMatchday={model.plMatchday}
-                cutoffLabel={model.cutoffLabel}
-                cutoffIso={model.cutoffIso}
-                nowIso={model.nowIso}
-                onCutoff={refresh}
-                belowWeek={<PickRow model={model} />}
-            />
+            <ResultReveal result={model.settledResult} />
+
+            {isOutWithoutBuyback
+                ? null
+                : (
+                    <WeekBanner
+                        weekNumber={model.weekNumber}
+                        plMatchday={model.plMatchday}
+                        cutoffLabel={model.cutoffLabel}
+                        cutoffIso={model.cutoffIso}
+                        nowIso={model.nowIso}
+                        onCutoff={refresh}
+                        belowWeek={<PickRow model={model} />}
+                    />
+                )}
 
             {model.buybackAvailable && buybackAction !== undefined
                 ? <BuybackBanner action={buybackAction} feeLabel={buybackFeeLabel} />
@@ -216,12 +225,15 @@ function StatusPanel({ model }: { readonly model: PickScreenModel }) {
             )
         case 'out':
             return (
-                <Panel title="You’re out">
-                    {model.outCause === null ? null : <span className="block">{model.outCause}</span>}
-                    <span className="block">
-                        Thanks for playing and for helping Tramore Athletic. You can still see the standings.
-                    </span>
-                </Panel>
+                <div className="space-y-3">
+                    <h2 className="text-4xl font-extrabold text-maroon">You’re out</h2>
+                    <Panel title="What happened">
+                        {model.outCause === null ? null : <span className="block">{model.outCause}</span>}
+                        <span className="block">
+                            Thanks for playing and for helping Tramore Athletic. You can still see the standings.
+                        </span>
+                    </Panel>
+                </div>
             )
         case 'won':
             return <Panel tone="success" title="🏆 You’ve won!">The organiser will be in touch about the prize.</Panel>

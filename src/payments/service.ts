@@ -403,7 +403,7 @@ export async function confirmPayment(environment: PaymentEnvironment, command: P
         })
 
         if (decision.kind === 'alreadyRecorded') {
-            return { applied: false, alert: null, activated: false, personId: entry.personId, entry }
+            return { applied: false, alert: null, activated: false, boughtBack: false, personId: entry.personId, entry }
         }
 
         await tx.update(payments)
@@ -437,6 +437,7 @@ export async function confirmPayment(environment: PaymentEnvironment, command: P
             applied: true,
             alert: decision.alert,
             activated: decision.kind === 'activate',
+            boughtBack: decision.kind === 'buyback',
             personId: entry.personId,
             entry,
         }
@@ -455,6 +456,15 @@ export async function confirmPayment(environment: PaymentEnvironment, command: P
             amountCents: command.amountCents,
         })
         await sendWelcome(environment, outcome.personId, outcome.entry.competitionId)
+    }
+
+    if (outcome.boughtBack) {
+        await notifyAdminsOfSignUp(environment, {
+            entryId: command.entryId,
+            method: 'stripe',
+            amountCents: command.amountCents,
+            isBuyback: true,
+        })
     }
 
     return { applied: true, alert: outcome.alert }
