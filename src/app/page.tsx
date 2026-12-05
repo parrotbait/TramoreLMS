@@ -25,6 +25,9 @@ export default async function HomePage() {
         })
         : null
 
+    // Once entries have closed, signing in is the only thing most visitors can do, so it gets the big button.
+    const isEntriesClosed = competition !== null && !competition.isTakingEntries
+
     return (
         <main>
             <header className="bg-maroon px-4 py-6 text-center text-on-maroon">
@@ -45,9 +48,13 @@ export default async function HomePage() {
 
                 <EnterButton competition={competition} hasUpcoming={upcoming !== null} />
 
-                <p className="text-sm">
-                    Already in? <Link href="/signin" className="font-semibold text-maroon underline">Sign in</Link>
-                </p>
+                {isEntriesClosed
+                    ? <SignInButton />
+                    : (
+                        <p className="text-sm">
+                            Already in? <Link href="/signin" className="font-semibold text-maroon underline">Sign in</Link>
+                        </p>
+                    )}
                 {isPreviewEnabled()
                     ? (
                         <p className="text-sm">
@@ -109,6 +116,15 @@ function ComingSoon({ upcoming }: { readonly upcoming: UpcomingCompetition }) {
                 It costs just {formatEuro(upcoming.entryFeeCents)} to enter.
             </p>
         </div>
+    )
+}
+
+/** The main button when entries are closed. Everyone who can still play is already in. */
+function SignInButton() {
+    return (
+        <Link href="/signin" className="block min-h-12 rounded-2xl bg-maroon px-4 py-3 text-lg font-bold text-on-maroon">
+            Already in? Sign in
+        </Link>
     )
 }
 

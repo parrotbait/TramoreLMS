@@ -18,7 +18,9 @@ export default async function EnterPage() {
         return (
             <AuthCard title="Entries are closed">
                 <p className="text-sm text-muted">You can’t enter right now.</p>
-                <Link href="/signin" className="block text-sm font-semibold text-maroon underline">Already entered? Sign in</Link>
+                <Link href="/signin" className="block min-h-12 rounded-xl bg-maroon px-4 py-3 text-center font-bold text-on-maroon">
+                    Already entered? Sign in
+                </Link>
             </AuthCard>
         )
     }
