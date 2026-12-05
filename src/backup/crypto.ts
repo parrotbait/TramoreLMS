@@ -16,6 +16,7 @@ import {
     constants,
     createCipheriv,
     createDecipheriv,
+    createPublicKey,
     privateDecrypt,
     publicEncrypt,
     randomBytes,
@@ -41,9 +42,37 @@ interface Envelope extends BackupHeader {
 
 const ENCRYPTION = 'aes-256-gcm'
 
-/** PEM text kept in an environment variable often has its line breaks written as \n. */
+/**
+ * PEM text kept in an environment variable arrives in many shapes: line breaks written
+ * as \n, line breaks turned into spaces by a form, Windows line endings, or wrapped in
+ * quotes. This gives back a clean PEM, so the key works whichever way it was pasted.
+ */
 export function normalisePem(value: string): string {
-    return value.trim().replace(/\\n/g, '\n')
+    const text = value.trim().replace(/^(["'])([\s\S]*)\1$/, '$2').replace(/\\n/g, '\n')
+    const match = /-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/.exec(text)
+    if (match === null) {
+        return text
+    }
+
+    const label = match[1] ?? ''
+    const body = (match[2] ?? '').replace(/\s+/g, '')
+    const lines = body.match(/.{1,64}/g) ?? []
+
+    return `-----BEGIN ${label}-----\n${lines.join('\n')}\n-----END ${label}-----`
+}
+
+/** A plain sentence if the text is not a public key we can use, or `null` if it is fine. */
+export function publicKeyProblem(value: string): string | null {
+    try {
+        const key = createPublicKey(normalisePem(value))
+        if (key.asymmetricKeyType !== 'rsa') {
+            return 'BACKUP_PUBLIC_KEY is not an RSA key. Make a new pair with scripts/make-backup-key.sh.'
+        }
+
+        return null
+    } catch {
+        return 'BACKUP_PUBLIC_KEY is not a valid public key. Paste the whole file, from “-----BEGIN PUBLIC KEY-----” to “-----END PUBLIC KEY-----”.'
+    }
 }
 
 function headerOf(snapshot: Pick<BackupSnapshot, 'format' | 'version' | 'createdAt' | 'counts'>): BackupHeader {

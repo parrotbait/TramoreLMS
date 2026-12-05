@@ -5,9 +5,10 @@
 // database, encrypts it with the public key, and stores it in Vercel Blob.
 // Any failure returns a 500, so cron-job.org reports the run as failed.
 
-import { getDatabase } from '@/db/client'
+import { publicKeyProblem } from '@/backup/crypto'
 import { runBackup } from '@/backup/run'
 import { backupStoreFromEnv } from '@/backup/store'
+import { getDatabase } from '@/db/client'
 import { isAuthorisedCron } from '@/jobs/cron-auth'
 
 export const dynamic = 'force-dynamic'
@@ -33,6 +34,12 @@ async function handle(request: Request): Promise<Response> {
             { ok: false, error: 'Set BACKUP_PUBLIC_KEY and connect a Blob store (BLOB_READ_WRITE_TOKEN).' },
             { status: 500 },
         )
+    }
+
+    const keyProblem = publicKeyProblem(publicKeyPem)
+    if (keyProblem !== null) {
+        console.error(keyProblem)
+        return Response.json({ ok: false, error: keyProblem }, { status: 500 })
     }
 
     try {

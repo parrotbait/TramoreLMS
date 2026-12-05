@@ -4,7 +4,7 @@ import { generateKeyPairSync } from 'node:crypto'
 
 import { describe, expect, it } from 'vitest'
 
-import { decryptSnapshot, encryptSnapshot, normalisePem, readHeader } from '../crypto'
+import { decryptSnapshot, encryptSnapshot, normalisePem, publicKeyProblem, readHeader } from '../crypto'
 import type { BackupSnapshot } from '../snapshot'
 
 function keyPair() {
@@ -122,5 +122,46 @@ describe('backup encryption', () => {
         expect(() => {
             return readHeader('[]')
         }).toThrow('not a Last Man Standing backup')
+    })
+})
+
+describe('a public key pasted into an environment variable', () => {
+    const { publicKey, privateKey } = keyPair()
+    const roundTrips = (pasted: string) => {
+        const encrypted = encryptSnapshot(snapshot, pasted)
+
+        const person = decryptSnapshot(encrypted, privateKey).tables.person[0] as { email?: string } | undefined
+
+        return person?.email === 'secret.player@example.ie'
+    }
+
+    it('works as it is', () => {
+        expect(roundTrips(publicKey)).toBe(true)
+    })
+
+    it('works when the line breaks were turned into spaces', () => {
+        expect(roundTrips(publicKey.replace(/\n/g, ' '))).toBe(true)
+    })
+
+    it('works when the line breaks were written as backslash-n', () => {
+        expect(roundTrips(publicKey.trim().replace(/\n/g, '\\n'))).toBe(true)
+    })
+
+    it('works with Windows line endings, surrounding quotes and extra blank lines', () => {
+        expect(roundTrips(`"${publicKey.replace(/\n/g, '\r\n')}"\n\n`)).toBe(true)
+        expect(roundTrips(`'${publicKey.trim()}'`)).toBe(true)
+    })
+
+    it('works when it was all joined onto one line without any breaks', () => {
+        const body = publicKey.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, '')
+
+        expect(roundTrips(`-----BEGIN PUBLIC KEY----- ${body} -----END PUBLIC KEY-----`)).toBe(true)
+    })
+
+    it('says plainly when it is not a usable key', () => {
+        expect(publicKeyProblem(publicKey)).toBeNull()
+        expect(publicKeyProblem('')).toContain('not a valid public key')
+        expect(publicKeyProblem('hello')).toContain('BEGIN PUBLIC KEY')
+        expect(publicKeyProblem('-----BEGIN PUBLIC KEY-----\nabc\n-----END PUBLIC KEY-----')).toContain('not a valid public key')
     })
 })
