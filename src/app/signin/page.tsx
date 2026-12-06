@@ -1,8 +1,11 @@
 // Created by Claude driven by Eddie Long on 2026-11-01.
 
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 
 import { requestLinkAction } from '@/auth/actions'
+import { landingPathFor } from '@/auth/landing'
+import { currentSession } from '@/auth/session'
 import { AuthCard, SignInForm } from '@/components/AuthCard'
 
 export const dynamic = 'force-dynamic'
@@ -13,6 +16,12 @@ interface SignInPageProps {
 
 export default async function SignInPage({ searchParams }: SignInPageProps) {
     const params = await searchParams
+
+    // Already signed in: go straight on, to where they were heading or to the pick screen.
+    const session = await currentSession()
+    if (session !== null) {
+        redirect(await landingPathFor(session, params.next))
+    }
 
     if (params.sent === '1') {
         return (

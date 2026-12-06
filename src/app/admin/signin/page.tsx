@@ -1,6 +1,9 @@
 // Created by Claude driven by Eddie Long on 2026-11-01.
 
+import { redirect } from 'next/navigation'
+
 import { requestLinkAction } from '@/auth/actions'
+import { currentSession } from '@/auth/session'
 import { AuthCard, SignInForm } from '@/components/AuthCard'
 
 export const dynamic = 'force-dynamic'
@@ -11,6 +14,11 @@ interface AdminSignInPageProps {
 
 export default async function AdminSignInPage({ searchParams }: AdminSignInPageProps) {
     const params = await searchParams
+
+    const session = await currentSession()
+    if (session?.isAdmin === true) {
+        redirect('/admin')
+    }
 
     if (params.sent === '1') {
         return (

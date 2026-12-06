@@ -5,6 +5,10 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
+
+import { landingPathFor } from '@/auth/landing'
+import { currentSession } from '@/auth/session'
 
 import { loadPublicCompetition, loadUpcomingCompetition } from '@/content/load'
 import type { PublicCompetition, UpcomingCompetition } from '@/content/load'
@@ -16,6 +20,12 @@ import { brand } from '@/theme/tokens'
 export const dynamic = 'force-dynamic'
 
 export default async function HomePage() {
+    // Someone who is already signed in has no use for the sign-up page.
+    const session = await currentSession()
+    if (session !== null) {
+        redirect(await landingPathFor(session))
+    }
+
     const competition = await loadPublicCompetition(getDatabase(), new Date()).catch(() => {
         return null
     })
