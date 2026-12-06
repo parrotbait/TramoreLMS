@@ -14,6 +14,7 @@ export function CompetitionNav({ competitionId, name, currentWeek }: {
         { href: `${base}/entries`, label: 'Entries' },
         ...(currentWeek === null ? [] : [{ href: `${base}/weeks/${currentWeek}`, label: `Week ${currentWeek}` }]),
         { href: `${base}/share`, label: 'Share' },
+        { href: `${base}/cleanup`, label: 'Delete test players' },
     ]
 
     return (

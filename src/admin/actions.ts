@@ -11,6 +11,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
 import { requestSignInLink } from '@/auth/flows'
+import { parseAdminEmails } from '@/auth/rules'
 import { authEnvironment, siteUrl } from '@/auth/session'
 import { createLink } from '@/auth/store'
 import type { Database } from '@/db/client'
@@ -46,6 +47,7 @@ import { gatewayFromEnv } from '@/payments/stripe'
 
 import { recordAudit, requiredReason } from './audit'
 import { deleteDraftCompetition } from './delete-competition'
+import { deleteEntries } from './delete-entries'
 import { checkCutoffMove, isOwnEntry, parseDublinDateTime, parseEuro, parseFixtureOverride, seasonOf, withdrawalWeek } from './forms'
 import { changePersonEmail } from './people'
 import { requireAdmin } from './guard'
@@ -944,4 +946,43 @@ function pickFields<T extends object, K extends keyof T>(source: T, keys: readon
     }
 
     return result
+}
+
+/**
+ * Deletes the entries the admin ticked on the Delete test players page, with their
+ * payments, and any person left with nothing. DELETE must be typed. Live Stripe
+ * payments always stop it, and cash or Revolut ones need the box ticked.
+ */
+export async function deleteChosenEntriesAction(competitionId: string, formData: FormData) {
+    const admin = await requireAdmin()
+    requireId(competitionId)
+    const page = `/admin/c/${competitionId}/cleanup`
+    const entryIds = formData.getAll('entryId').filter((value): value is string => {
+        return typeof value === 'string' && isUuid(value)
+    })
+    if (entryIds.length === 0) {
+        back(page, 'error', 'Tick the players you want to delete.')
+    }
+
+    if (text(formData, 'confirm') !== 'DELETE') {
+        back(page, 'error', 'Type DELETE to confirm.')
+    }
+
+    const result = await deleteEntries(getDatabase(), {
+        entryIds,
+        keepEmails: [...parseAdminEmails(process.env['ADMIN_EMAILS'])],
+        manualPaymentsAreTests: formData.get('manualAreTests') === 'on',
+        actorEmail: admin.email,
+        reason: requiredReason(formData.get('reason')) ?? 'Deleted test players',
+    })
+    switch (result.kind) {
+        case 'nothingChosen':
+            back(page, 'error', 'Those players are already gone.')
+        case 'liveMoney':
+            back(page, 'error', `Not deleted: ${result.names.join(', ')} paid with a live card payment. Withdraw and refund them instead.`)
+        case 'manualMoney':
+            back(page, 'error', `Not deleted: ${result.names.join(', ')} paid by cash or Revolut. Tick the box to say those were only tests, then try again.`)
+        case 'deleted':
+            back(page, 'notice', `Deleted ${result.entries} ${result.entries === 1 ? 'player' : 'players'}.`)
+    }
 }
