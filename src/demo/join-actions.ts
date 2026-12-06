@@ -38,6 +38,8 @@ export async function joinDemoAction(
                 return { values, errors: result.errors, problem: null }
             case 'nameTaken':
                 return { values, errors: {}, problem: 'nameTaken' }
+            case 'alreadyIn':
+                return { values, errors: {}, problem: 'alreadyIn' }
             case 'closed':
                 return { values, errors: {}, problem: 'closed' }
             case 'busy':

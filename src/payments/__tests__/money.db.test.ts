@@ -229,6 +229,41 @@ describe('starting an entry', () => {
         expect(rows[0]?.holdExpiresAt).toEqual(new Date(later.getTime() + HOUR_MS))
     })
 
+    it('tells someone who has already paid, on the same email and name, that they are in, and asks nothing of Stripe', async () => {
+        const { db, gateway, environment, enter, paid } = await rig()
+        const started = await enter('Aoife', 'aoife@example.ie')
+        await confirmPayment(environment(), paid(started.entryId, started.sessionId))
+        const requestsBefore = gateway.requests.length
+
+        const again = await startEntry(environment(), { displayName: 'Aoife', email: 'aoife@example.ie' })
+
+        expect(again.kind).toBe('alreadyIn')
+        expect(gateway.requests).toHaveLength(requestsBefore)
+        expect(await db.select().from(entries)).toHaveLength(1)
+        expect(await db.select().from(payments)).toHaveLength(1)
+    })
+
+    it('still says the name is taken when it is someone else who has paid for it', async () => {
+        const { environment, enter, paid } = await rig()
+        const started = await enter('Aoife', 'aoife@example.ie')
+        await confirmPayment(environment(), paid(started.entryId, started.sessionId))
+
+        const other = await startEntry(environment(), { displayName: 'Aoife', email: 'another@example.ie' })
+
+        expect(other.kind).toBe('nameTaken')
+    })
+
+    it('lets the same person enter a second name, as a second entry, once the first is held or paid', async () => {
+        const { db, environment, enter } = await rig()
+        await enter('Aoife', 'aoife@example.ie')
+
+        const second = await startEntry(environment(), { displayName: 'Aoife 2', email: 'aoife@example.ie' })
+
+        expect(second.kind).toBe('checkout')
+        expect(await db.select().from(entries)).toHaveLength(2)
+        expect(await db.select().from(people)).toHaveLength(1)
+    })
+
     it('frees a name once its hold has run out', async () => {
         const { environment, enter } = await rig()
         await enter('Aoife', 'aoife@example.ie')

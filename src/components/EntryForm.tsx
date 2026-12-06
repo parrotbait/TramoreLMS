@@ -4,6 +4,7 @@
 
 'use client'
 
+import Link from 'next/link'
 import { useActionState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -94,6 +95,15 @@ function Field({ id, label, hint, error, children }: {
 }
 
 function ProblemNotice({ problem, override }: { readonly problem: Problem; readonly override: string | undefined }) {
+    if (problem === 'alreadyIn' && override === undefined) {
+        return (
+            <p role="alert" className="rounded-xl border-2 border-maroon bg-subtle px-3 py-2 text-sm font-semibold">
+                You’re already in with that name. No need to pay again.{' '}
+                <Link href="/signin" className="underline">Sign in to make your pick</Link>
+            </p>
+        )
+    }
+
     const message = override ?? (problem === 'nameTaken'
         ? 'Someone already has that name. Try adding a letter or a nickname.'
         : problem === 'closed'

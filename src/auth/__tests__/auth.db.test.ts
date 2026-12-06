@@ -7,11 +7,11 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { people, sessions } from '@/db/schema'
+import { competitions, entries, people, sessions } from '@/db/schema'
 
 import { createTestDatabase } from '../../__tests__/support/database'
 import type { TestDatabase } from '../../__tests__/support/database'
-import { fakeMailer } from '../../__tests__/support/payments'
+import { fakeMailer, seedCompetition } from '../../__tests__/support/payments'
 import { requestSignInLink } from '../flows'
 import type { AuthEnvironment } from '../flows'
 import {
@@ -148,6 +148,26 @@ describe('asking for a sign-in link', () => {
         }
 
         expect(mailer.sent).toHaveLength(MAX_ADMIN_LINKS_PER_HOUR)
+    })
+
+    it('lets someone who entered an earlier competition, and no current one, sign in', async () => {
+        const last = await seedCompetition(database.db, { season: 2025 })
+        await database.db.update(competitions).set({ status: 'finished' }).where(eq(competitions.id, last))
+        const id = await person('aoife@example.ie')
+        await database.db.insert(entries).values({
+            competitionId: last,
+            personId: id,
+            displayName: 'Aoife',
+            displayNameKey: 'aoife',
+            status: 'withdrawn',
+        })
+        const mailer = fakeMailer()
+
+        const result = await requestSignInLink(environment(mailer), 'aoife@example.ie', 'signin', undefined)
+
+        expect(result).toEqual({ kind: 'accepted' })
+        expect(mailer.sent).toHaveLength(1)
+        expect(mailer.sent[0]?.to).toBe('aoife@example.ie')
     })
 
     it('answers the same for an address that has never entered, and sends nothing', async () => {

@@ -118,6 +118,8 @@ export type StartEntryResult =
     | { readonly kind: 'busy' }
     | { readonly kind: 'invalid'; readonly errors: Readonly<Partial<Record<'displayName' | 'email', EntryFieldError>>> }
     | { readonly kind: 'nameTaken' }
+    /** This person has already paid for an entry with this name. They should sign in, not pay again. */
+    | { readonly kind: 'alreadyIn' }
     | { readonly kind: 'closed' }
 
 /**
@@ -214,6 +216,20 @@ export async function startEntry(
             .returning({ id: entries.id })
         if (resumed !== undefined) {
             return { kind: 'created', entryId: resumed.id } as const
+        }
+
+        // The same person and the same name, already paid: it is their own entry, not a clash.
+        const [already] = await tx
+            .select({ id: entries.id })
+            .from(entries)
+            .where(and(
+                eq(entries.competitionId, competition.id),
+                eq(entries.personId, person.id),
+                eq(entries.displayNameKey, key),
+                eq(entries.status, 'active'),
+            ))
+        if (already !== undefined) {
+            return { kind: 'alreadyIn' } as const
         }
 
         const [entry] = await tx.insert(entries).values({
