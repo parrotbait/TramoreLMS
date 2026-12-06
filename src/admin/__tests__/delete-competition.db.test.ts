@@ -28,8 +28,14 @@ beforeEach(async () => {
 })
 
 /** An active entry with one paid payment. The database insists on a paid entry payment. */
-async function enter(competitionId: string, name: string, payment: { method: 'stripe' | 'cash'; sessionId?: string }) {
-    const [person] = await database.db.insert(people).values({ email: `${name}@example.com` }).returning()
+async function enter(
+    competitionId: string,
+    name: string,
+    payment: { method: 'stripe' | 'cash'; sessionId?: string },
+    email = `${name}@example.com`,
+) {
+    const [person] = await database.db.insert(people).values({ email })
+        .onConflictDoUpdate({ target: people.email, set: { deletedAt: null } }).returning()
     const entryId = await database.db.transaction(async (tx) => {
         const [entry] = await tx.insert(entries).values({
             competitionId,
@@ -121,6 +127,26 @@ describe('deleteDraftCompetition', () => {
         const allowed = await deleteDraftCompetition(database.db, id, 'admin@example.com', 'testing', { manualPaymentsAreTests: true })
         expect(allowed).toMatchObject({ kind: 'deleted', entryCount: 2 })
         expect(await competitionCount()).toBe(0)
+    })
+
+    it('removes the people who have nothing left, and keeps admins and people in other competitions', async () => {
+        const id = await seedCompetition(database.db, { status: 'draft', entriesOpen: false })
+        const other = await seedCompetition(database.db, { status: 'draft', entriesOpen: false, season: 2027 })
+        await enter(id, 'ann', { method: 'stripe', sessionId: 'cs_test_1' })
+        await enter(id, 'adminplayer', { method: 'stripe', sessionId: 'cs_test_2' }, 'admin@example.com')
+        await enter(id, 'kat', { method: 'stripe', sessionId: 'cs_test_3' }, 'kat@example.com')
+        await enter(other, 'kat2', { method: 'stripe', sessionId: 'cs_test_4' }, 'kat@example.com')
+
+        const result = await deleteDraftCompetition(database.db, id, 'boss@example.com', 'testing', {
+            manualPaymentsAreTests: false,
+            keepEmails: ['admin@example.com'],
+        })
+
+        expect(result).toMatchObject({ kind: 'deleted', entryCount: 3 })
+        const left = (await database.db.select().from(people)).map((person) => {
+            return person.email
+        }).sort()
+        expect(left).toEqual(['admin@example.com', 'kat@example.com'])
     })
 
     it('refuses a competition that is not a draft', async () => {

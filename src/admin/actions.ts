@@ -291,7 +291,10 @@ export async function deleteCompetitionAction(competitionId: string, formData: F
         competitionId,
         admin.email,
         reason,
-        { manualPaymentsAreTests: formData.get('manualAreTests') === 'on' },
+        {
+            manualPaymentsAreTests: formData.get('manualAreTests') === 'on',
+            keepEmails: [...parseAdminEmails(process.env['ADMIN_EMAILS'])],
+        },
     )
     switch (result.kind) {
         case 'noCompetition':

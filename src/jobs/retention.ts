@@ -18,12 +18,23 @@ import { isDueForRemoval } from './plan-retention'
 
 export async function removeExpiredEmails(db: Database, now: Date, adminEmails: string | undefined): Promise<number> {
     const candidates = await db
-        .select({ id: people.id, email: people.email })
+        .select({ id: people.id, email: people.email, createdAt: people.createdAt })
         .from(people)
         .where(isNull(people.deletedAt))
     if (candidates.length === 0) {
         return 0
     }
+
+    // Anyone with no entry anywhere, demos included, has nothing to keep their email for.
+    const everyEntry = await db
+        .select({ personId: entries.personId })
+        .from(entries)
+        .where(inArray(entries.personId, candidates.map((person) => {
+            return person.id
+        })))
+    const hasEntry = new Set(everyEntry.map((row) => {
+        return row.personId
+    }))
 
     // Demo entries don't count. A guest's email follows their real entries only.
     const entryRows = await db
@@ -44,6 +55,7 @@ export async function removeExpiredEmails(db: Database, now: Date, adminEmails: 
         })
         return isDueForRemoval({
             isAdmin: admins.has(person.email),
+            orphanedSince: hasEntry.has(person.id) ? undefined : person.createdAt,
             competitionEnds: theirs.map((row) => {
                 return ends.get(row.competitionId) ?? null
             }),

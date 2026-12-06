@@ -12,7 +12,8 @@
 import { eq, inArray } from 'drizzle-orm'
 
 import type { Database } from '@/db/client'
-import { competitions, entries, payments } from '@/db/schema'
+import type { Executor } from '@/db/load'
+import { competitions, entries, payments, people } from '@/db/schema'
 
 import { recordAudit } from './audit'
 
@@ -42,7 +43,9 @@ export async function deleteDraftCompetition(
     competitionId: string,
     actorEmail: string,
     reason: string,
-    options: { readonly manualPaymentsAreTests: boolean } = { manualPaymentsAreTests: false },
+    options: { readonly manualPaymentsAreTests: boolean; readonly keepEmails?: readonly string[] } = {
+        manualPaymentsAreTests: false,
+    },
 ): Promise<DeleteDraftResult> {
     return db.transaction(async (tx) => {
         // Lock the competition, so nothing is entered while we check.
@@ -103,8 +106,18 @@ export async function deleteDraftCompetition(
             await tx.delete(payments).where(inArray(payments.entryId, entryIds))
         }
 
+        const personIds = [...new Set((await tx
+            .select({ personId: entries.personId })
+            .from(entries)
+            .where(eq(entries.competitionId, competitionId))).map((row) => {
+            return row.personId
+        }))]
+
         // The weeks, fixtures, teams, entries, picks and alerts go with it.
         await tx.delete(competitions).where(eq(competitions.id, competitionId))
+
+        // A person left with no entry anywhere has nothing to keep their email for. Admins stay.
+        const removed = await removeOrphans(tx, personIds, options.keepEmails ?? [])
         await recordAudit(tx, {
             actorEmail,
             action: 'competition.delete',
@@ -116,10 +129,46 @@ export async function deleteDraftCompetition(
                 startMatchday: competition.startMatchday,
                 entries: entryIds.length,
                 payments: paymentRows.length,
+                peopleRemoved: removed,
             },
             reason,
         })
 
         return { kind: 'deleted', name: competition.name, entryCount: entryIds.length } as const
     })
+}
+
+/** Deletes the people among `personIds` who now have no entry at all, apart from admins. Returns how many. */
+async function removeOrphans(
+    tx: Executor,
+    personIds: readonly string[],
+    keepEmails: readonly string[],
+): Promise<number> {
+    if (personIds.length === 0) {
+        return 0
+    }
+
+    const ids = [...personIds]
+    const stillHave = await tx
+        .select({ personId: entries.personId })
+        .from(entries)
+        .where(inArray(entries.personId, ids))
+    const staying = new Set(stillHave.map((row) => {
+        return row.personId
+    }))
+    const candidates = await tx
+        .select({ id: people.id, email: people.email })
+        .from(people)
+        .where(inArray(people.id, ids))
+    const keep = new Set(keepEmails)
+    const removable = candidates.filter((person) => {
+        return !staying.has(person.id) && !keep.has(person.email)
+    }).map((person) => {
+        return person.id
+    })
+    if (removable.length > 0) {
+        await tx.delete(people).where(inArray(people.id, removable))
+    }
+
+    return removable.length
 }
