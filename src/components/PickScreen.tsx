@@ -12,6 +12,8 @@ import type { ReactNode } from 'react'
 import { SubmitButton } from '@/components/SubmitButton'
 import type { FixtureDay, FixtureOption, HistoryItem, PickResult, PickScreenModel, TeamOption } from '@/view-models/pick-screen'
 
+import { selectedStyleFor } from '@/theme/club-colours'
+
 import { ResultReveal } from './ResultReveal'
 import { TeamCrest } from './TeamCrest'
 import { WeekBanner } from './WeekBanner'
@@ -304,19 +306,16 @@ function FixtureRow({ fixture, selectedTeamId, isLocked, onChoose }: {
         <li className="p-2">
             <div className="flex items-center justify-between px-1 pb-1.5">
                 <span className="text-sm font-bold tabular-nums">{fixture.timeLabel}</span>
-                <span className="flex items-center gap-2">
-                    {fixture.scoreLabel !== null ? <span className="text-sm font-semibold text-ink">{fixture.scoreLabel}</span> : null}
-                    <PickResultBadge result={fixture.pickResult} />
-                </span>
+                <PickResultBadge result={fixture.pickResult} />
             </div>
-            <div className="flex items-stretch gap-2">
+            <div className="flex items-stretch gap-1">
                 <TeamButton
                     team={fixture.home}
                     isSelected={fixture.home.id === selectedTeamId}
                     isLocked={isLocked}
                     onChoose={onChoose}
                 />
-                <span className="self-center text-xs font-semibold text-muted">v</span>
+                <MiddleSlot scoreLabel={fixture.scoreLabel} />
                 <TeamButton
                     team={fixture.away}
                     isSelected={fixture.away.id === selectedTeamId}
@@ -325,6 +324,19 @@ function FixtureRow({ fixture, selectedTeamId, isLocked, onChoose }: {
                 />
             </div>
         </li>
+    )
+}
+
+/** A “v” until the game has a score, and then the score, in the same place. */
+function MiddleSlot({ scoreLabel }: { readonly scoreLabel: string | null }) {
+    return (
+        <span
+            className={`flex w-14 shrink-0 items-center justify-center text-center tabular-nums ${
+                scoreLabel === null ? 'text-xs font-semibold text-muted' : 'text-lg font-extrabold text-ink'
+            }`}
+        >
+            {scoreLabel ?? 'v'}
+        </span>
     )
 }
 
@@ -350,31 +362,47 @@ function TeamButton({ team, isSelected, isLocked, onChoose }: {
     readonly isLocked: boolean
     readonly onChoose: (team: TeamOption) => void
 }) {
-    const isUsed = team.state === 'used'
+    // Used teams matter only while picking. Once picks close, nothing can be chosen.
+    const isUsed = team.state === 'used' && !isLocked
     const isDisabled = team.state !== 'available' || isLocked
+    // The picked team is filled with its club’s colour. The text colour is worked out from the
+    // colour, and the crest sits on a white disc, so both stay readable on any club.
+    const selected = isSelected ? selectedStyleFor(team.name) : null
+    // Once picks close, the boxes lose their borders. A border looks like something you can tap.
     const stateClass = isSelected
-        ? 'border-maroon bg-maroon text-on-maroon'
-        : isUsed
-            ? 'border-line bg-subtle text-muted'
-            : isDisabled
-                ? 'border-line bg-surface text-ink'
-                : 'border-line bg-surface text-ink hover:border-maroon active:scale-[0.98]'
+        ? 'border-2'
+        : isLocked
+            ? 'border-2 border-transparent text-ink'
+            : isUsed
+                ? 'border-2 border-line bg-subtle text-muted'
+                : isDisabled
+                    ? 'border-2 border-line bg-surface text-ink'
+                    : 'border-2 border-line bg-surface text-ink hover:border-maroon active:scale-[0.98]'
 
     return (
         <button
             type="button"
             disabled={isDisabled && !isSelected}
             aria-pressed={isSelected}
+            tabIndex={isLocked ? -1 : undefined}
             onClick={() => {
                 onChoose(team)
             }}
-            className={`flex min-h-14 flex-1 flex-col items-center justify-center rounded-xl border-2 px-2 py-2 text-center text-sm font-semibold transition ${stateClass}`}
+            style={selected === null
+                ? undefined
+                : { backgroundColor: selected.background, color: selected.text, borderColor: selected.border }}
+            className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center rounded-xl px-2 py-2 text-center text-sm font-semibold transition ${stateClass} ${
+                isLocked ? 'cursor-default' : ''
+            }`}
         >
-            <TeamCrest name={team.name} src={team.crestUrl} size={32} />
-            <span className={`mt-1 ${isUsed ? 'line-through' : ''}`}>
-                {isSelected ? '✓ ' : ''}
-                {team.name}
+            {/* The same size picked or not, so choosing a team never changes the box. White only when picked. */}
+            <span
+                className="flex h-10 w-10 items-center justify-center rounded-full"
+                style={isSelected ? { backgroundColor: '#FFFFFF' } : undefined}
+            >
+                <TeamCrest name={team.name} src={team.crestUrl} size={30} />
             </span>
+            <span className={`mt-1 ${isUsed ? 'line-through' : ''}`}>{team.name}</span>
             {isUsed && team.usedInWeek !== null
                 ? <span className="text-xs font-normal">Used in Week {team.usedInWeek}</span>
                 : null}
