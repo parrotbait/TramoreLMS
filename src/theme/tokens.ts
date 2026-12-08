@@ -21,6 +21,8 @@ export const brand = {
     fundraisingLine: 'Tramore Athletic Fundraiser',
     logoPath: '/brand/logo-shield.png',
     contactEmail: 'tramoreathleticsecretary@gmail.com',
+    /** The players’ WhatsApp group. Player emails link to it. */
+    whatsAppGroupUrl: 'https://chat.whatsapp.com/G5bAEFLYXfrEOQPNfS9zyF?s=cl&p=i&iam=2',
 } as const
 
 /** CSS custom properties for the root element. globals.css maps them into Tailwind. */

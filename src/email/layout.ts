@@ -58,6 +58,35 @@ export function button(href: string, label: string): string {
     return `<p style="margin:0 0 20px"><a class="button" href="${escapeHtml(href)}" style="display:inline-block;background:${colours.maroon};color:${colours.onMaroon};text-decoration:none;font-weight:700;font-size:16px;padding:13px 24px;border-radius:12px;border:2px solid ${colours.gold}">${escapeHtml(label)}</a></p>`
 }
 
+const WHATSAPP_INVITE = 'Join our WhatsApp group for news and chat'
+
+/** The WhatsApp group invite for the plain-text email. */
+export function whatsAppInviteText(): readonly string[] {
+    return [`${WHATSAPP_INVITE}:`, brand.whatsAppGroupUrl]
+}
+
+/**
+ * The WhatsApp group invite, below a thin line at the end of the body: the icon,
+ * then one line that is the link. The icon loads from the site, like the shield.
+ * With no address, only the link shows.
+ */
+export function whatsAppInvite(anyLink: string): string {
+    const href = escapeHtml(brand.whatsAppGroupUrl)
+    const origin = originOf(anyLink)
+    const icon = origin === null
+        ? ''
+        : `<td width="44" valign="middle" style="padding:16px 12px 0 0"><a href="${href}"><img src="${escapeHtml(origin)}/brand/whatsapp-email.png" width="32" height="32" alt="" style="display:block;border:0"></a></td>`
+
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 0"><tr>
+        <td colspan="2" class="rule" style="border-top:1px solid ${colours.line};height:0;line-height:0;font-size:0">&nbsp;</td>
+      </tr><tr>
+        ${icon}
+        <td valign="middle" style="padding:16px 0 0">
+          <a class="link" href="${href}" style="font-size:14px;line-height:1.5;font-weight:700;color:${colours.maroon};text-decoration:underline">${escapeHtml(WHATSAPP_INVITE)}</a>
+        </td>
+      </tr></table>`
+}
+
 export interface LayoutOptions {
     /** The heading in the header, for example “You’re in!”. */
     readonly title: string
@@ -89,12 +118,15 @@ export function emailLayout({ title, anyLink, body }: LayoutOptions): string {
     .muted { color:${DARK.muted} !important; }
     .rule { border-color:${DARK.line} !important; }
     .button { background:${colours.gold} !important; color:${colours.onGold} !important; }
+    .link { color:${colours.gold} !important; }
   }
   [data-ogsc] .page { background:${DARK.page} !important; }
   [data-ogsc] .card { background:${DARK.card} !important; }
   [data-ogsc] .ink { color:${DARK.text} !important; }
   [data-ogsc] .muted { color:${DARK.muted} !important; }
+  [data-ogsc] .rule { border-color:${DARK.line} !important; }
   [data-ogsc] .button { background:${colours.gold} !important; color:${colours.onGold} !important; }
+  [data-ogsc] .link { color:${colours.gold} !important; }
 </style>
 </head>
 <body class="page" style="margin:0;padding:24px 12px;background:${colours.subtle};font-family:${FONT};color:${colours.text}">

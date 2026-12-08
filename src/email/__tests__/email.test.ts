@@ -2,10 +2,11 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { colours } from '@/theme/tokens'
+import { brand, colours } from '@/theme/tokens'
 
 import { mailerFromEnv, withLogging } from '../mailer'
-import { addedEntryEmail, alertEmail, demoInviteEmail, reminderEmail, signInEmail, signUpEmail } from '../templates'
+import type { EmailContent } from '../templates'
+import { addedEntryEmail, alertEmail, demoInviteEmail, reminderEmail, signInEmail, signUpEmail, welcomeEmail } from '../templates'
 
 const link = 'https://tramorelastmanstanding.ie/auth/verify?token=abc&next=%2Fpick'
 
@@ -245,6 +246,57 @@ describe('mailerFromEnv', () => {
         expect(() => {
             return mailerFromEnv({ EMAIL_TRANSPORT: 'pigeon' })
         }).toThrow('Unknown EMAIL_TRANSPORT')
+    })
+})
+
+describe('the WhatsApp group invite', () => {
+    const groupUrlInHtml = `href="${brand.whatsAppGroupUrl.replace(/&/g, '&amp;')}"`
+    const reminder = { weekNumber: 3, plMatchday: 14, cutoffLabel: 'Sat 21 Nov, 11:30', entryNames: ['Aoife K'] }
+    const signUp = {
+        displayName: 'Aoife',
+        email: 'aoife@example.com',
+        competitionName: 'LMS',
+        paidBy: 'card',
+        amountLabel: '€10.00',
+        playerCount: 1,
+        entriesUrl: 'https://lms.test/admin/c/abc/entries',
+    }
+
+    const playerEmails: readonly [string, EmailContent][] = [
+        ['sign-in', signInEmail(link, 'signin')],
+        ['welcome', welcomeEmail(link, 'LMS')],
+        ['added', addedEntryEmail(link, 'LMS', 'Aoife')],
+        ['reminder', reminderEmail(link, reminder)],
+    ]
+
+    const otherEmails: readonly [string, EmailContent][] = [
+        ['admin sign-in', signInEmail(link, 'admin')],
+        ['demo welcome', welcomeEmail(link, 'LMS demo', true)],
+        ['demo invite', demoInviteEmail(link, 'Aoife')],
+        ['alert', alertEmail('https://lms.test/admin/alerts', [{ competitionName: 'LMS', message: 'x' }])],
+        ['sign-up', signUpEmail(signUp)],
+    ]
+
+    it.each(playerEmails)('is in the %s email, in the text and the HTML', (_name, email) => {
+        expect(email.text).toContain('Join our WhatsApp group for news and chat:')
+        expect(email.text).toContain(brand.whatsAppGroupUrl)
+        expect(email.html).toContain(groupUrlInHtml)
+        expect(email.html).toMatch(/<a class="link" href="[^"]+"[^>]*>Join our WhatsApp group for news and chat<\/a>/)
+    })
+
+    it.each(otherEmails)('is not in the %s email', (_name, email) => {
+        expect(email.text).not.toContain(brand.whatsAppGroupUrl)
+        expect(email.html).not.toContain('WhatsApp')
+    })
+
+    it('shows the WhatsApp icon from the site', () => {
+        expect(signInEmail(link, 'signin').html).toContain('https://tramorelastmanstanding.ie/brand/whatsapp-email.png')
+    })
+
+    it('keeps the link but leaves out the icon when the link has no address', () => {
+        const email = signInEmail('not a link', 'signin')
+        expect(email.html).not.toContain('whatsapp-email.png')
+        expect(email.html).toContain(groupUrlInHtml)
     })
 })
 

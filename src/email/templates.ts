@@ -6,7 +6,7 @@
 import type { LinkPurpose } from '@/auth/rules'
 import { brand, colours } from '@/theme/tokens'
 
-import { button, emailLayout, escapeHtml, note, paragraph } from './layout'
+import { button, emailLayout, escapeHtml, note, paragraph, whatsAppInvite, whatsAppInviteText } from './layout'
 
 export interface EmailContent {
     readonly subject: string
@@ -32,6 +32,7 @@ export function signInEmail(link: string, purpose: LinkPurpose): EmailContent {
         '',
         footer,
         '',
+        ...(isAdmin ? [] : [...whatsAppInviteText(), '']),
         `Last Man Standing · ${brand.fundraisingLine}`,
     ].join('\n')
 
@@ -43,6 +44,7 @@ export function signInEmail(link: string, purpose: LinkPurpose): EmailContent {
             button(link, 'Sign in'),
             note(footer),
             note(link, { bottom: 0, breakAll: true }),
+            ...(isAdmin ? [] : [whatsAppInvite(link)]),
         ].join('\n'),
     })
 
@@ -58,7 +60,18 @@ export function welcomeEmail(link: string, competitionName: string, isDemo = fal
     const next = 'Use this link to sign in and make your first pick:'
     const footer = 'The link works once, for 24 hours. After that, ask for a new one on the sign-in page.'
 
-    const text = [intro, '', next, link, '', footer, '', `Last Man Standing · ${brand.fundraisingLine}`].join('\n')
+    // Demo players are not in the real game, so they don’t get the group invite.
+    const text = [
+        intro,
+        '',
+        next,
+        link,
+        '',
+        footer,
+        '',
+        ...(isDemo ? [] : [...whatsAppInviteText(), '']),
+        `Last Man Standing · ${brand.fundraisingLine}`,
+    ].join('\n')
 
     const html = emailLayout({
         title: 'You’re in!',
@@ -67,6 +80,7 @@ export function welcomeEmail(link: string, competitionName: string, isDemo = fal
             paragraph(intro),
             button(link, 'Make your pick'),
             note(footer, { bottom: 0 }),
+            ...(isDemo ? [] : [whatsAppInvite(link)]),
         ].join('\n'),
     })
 
@@ -80,7 +94,18 @@ export function addedEntryEmail(link: string, competitionName: string, displayNa
     const next = 'Use this link to sign in and make your first pick:'
     const footer = 'The link works once, for 24 hours. After that, sign in on the website with this email address.'
 
-    const text = [intro, '', next, link, '', footer, '', `Last Man Standing · ${brand.fundraisingLine}`].join('\n')
+    const text = [
+        intro,
+        '',
+        next,
+        link,
+        '',
+        footer,
+        '',
+        ...whatsAppInviteText(),
+        '',
+        `Last Man Standing · ${brand.fundraisingLine}`,
+    ].join('\n')
 
     const html = emailLayout({
         title: 'You’re in!',
@@ -89,6 +114,7 @@ export function addedEntryEmail(link: string, competitionName: string, displayNa
             paragraph(intro),
             button(link, 'Make your pick'),
             note(footer, { bottom: 0 }),
+            whatsAppInvite(link),
         ].join('\n'),
     })
 
@@ -125,6 +151,8 @@ export function reminderEmail(link: string, details: ReminderDetails): EmailCont
         '',
         footer,
         '',
+        ...whatsAppInviteText(),
+        '',
         `Last Man Standing · ${brand.fundraisingLine}`,
     ].join('\n')
 
@@ -137,6 +165,7 @@ export function reminderEmail(link: string, details: ReminderDetails): EmailCont
             paragraph(cutoff, { bottom: 20 }),
             button(link, 'Make your pick'),
             note(footer, { bottom: 0 }),
+            whatsAppInvite(link),
         ].join('\n'),
     })
 

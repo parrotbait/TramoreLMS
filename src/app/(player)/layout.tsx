@@ -3,6 +3,7 @@
 // The player area: Pick, Picks and Standings. Signed-in players only
 // (Decision 19). Unpaid people see the payment screen, not the game.
 
+import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 import { signOutAction } from '@/auth/actions'
@@ -61,13 +62,21 @@ export default async function PlayerLayout({ children }: { readonly children: Re
                             <PaymentNag gate={page.gate} payAction={payAction} />
                         </div>
                     )}
-                <footer className="mx-auto flex max-w-md items-center justify-between gap-2 pt-4 text-xs text-muted">
-                    <span className="truncate">Signed in as {page.session.email}</span>
-                    <form action={signOutAction}>
-                        <SubmitButton pendingLabel="Signing out…" className="min-h-9 rounded-lg border border-line px-3 font-semibold text-ink">
-                            Sign out
-                        </SubmitButton>
-                    </form>
+                <footer className="mx-auto max-w-md space-y-3 pt-4 text-xs text-muted">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="truncate">Signed in as {page.session.email}</span>
+                        <form action={signOutAction}>
+                            <SubmitButton pendingLabel="Signing out…" className="min-h-9 rounded-lg border border-line px-3 font-semibold text-ink">
+                                Sign out
+                            </SubmitButton>
+                        </form>
+                    </div>
+                    {/* The home page sends signed-in players to Pick, so its Rules link never shows. These do. */}
+                    <nav aria-label="About the game" className="text-center text-sm">
+                        <Link href="/rules" className="font-semibold text-maroon underline">Rules</Link>
+                        {' · '}
+                        <Link href="/privacy" className="font-semibold text-maroon underline">Privacy</Link>
+                    </nav>
                 </footer>
             </main>
         </>

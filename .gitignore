@@ -36,3 +36,6 @@ backups/
 # Keys must never be committed (the backup private key lives offline, outside the project)
 *.pem
 *.key
+
+# Email previews (pnpm email:preview)
+.email-preview/
