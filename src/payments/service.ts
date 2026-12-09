@@ -9,7 +9,7 @@
 //   failCheckout     the webhook: an abandoned or failed Checkout
 //   expireHolds      the tick: free names whose hold ran out
 
-import { and, eq, gte, inArray, lte, ne, notLike, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, lte, ne, notLike, sql } from 'drizzle-orm'
 
 import { createLink, findPersonById } from '@/auth/store'
 import { hashToken, newToken } from '@/auth/tokens'
@@ -120,6 +120,8 @@ export type StartEntryResult =
     | { readonly kind: 'nameTaken' }
     /** This person has already paid for an entry with this name. They should sign in, not pay again. */
     | { readonly kind: 'alreadyIn' }
+    /** Their earlier payment for this name is still going through. Paying again would charge twice. */
+    | { readonly kind: 'processing' }
     | { readonly kind: 'closed' }
 
 /**
@@ -248,7 +250,15 @@ export async function startEntry(
         return created
     }
 
-    return { kind: 'checkout', checkout: await beginCheckout(environment, created.entryId, 'entry') }
+    const started = await beginCheckout(environment, created.entryId, 'entry')
+    switch (started.kind) {
+        case 'checkout':
+            return started
+        case 'alreadyPaid':
+            return { kind: 'alreadyIn' }
+        case 'processing':
+            return { kind: 'processing' }
+    }
 }
 
 /**
@@ -260,8 +270,16 @@ export async function beginCheckout(
     environment: PaymentEnvironment,
     entryId: string,
     kind: PaymentKind,
-): Promise<CheckoutStart> {
+): Promise<BeginCheckoutResult> {
     const { db, gateway, now, siteUrl } = environment
+
+    // One open Checkout per entry. Without this, a player who went back from Stripe, or paid
+    // and was not confirmed in time, could start a second page and pay both.
+    const earlier = await settleEarlierCheckouts(environment, entryId, kind)
+    if (earlier !== 'clear') {
+        return { kind: earlier }
+    }
+
     const [row] = await db
         .select({
             displayName: entries.displayName,
@@ -308,7 +326,113 @@ export async function beginCheckout(
         checkoutTokenHash: hashToken(checkoutToken),
     }).onConflictDoNothing()
 
-    return { url: session.url, checkoutToken }
+    return { kind: 'checkout', checkout: { url: session.url, checkoutToken } }
+}
+
+export type BeginCheckoutResult =
+    | { readonly kind: 'checkout'; readonly checkout: CheckoutStart }
+    /** An earlier Checkout for this entry was paid. It is now confirmed, and no new one was made. */
+    | { readonly kind: 'alreadyPaid' }
+    /** An earlier Checkout was completed, and its payment is still going through. Paying again would charge twice. */
+    | { readonly kind: 'processing' }
+
+/**
+ * Asks Stripe about an unpaid entry’s Checkouts, without closing any. A paid one is confirmed at
+ * once, so a player whose confirmation went missing is let in, not asked to pay again.
+ */
+export async function checkPendingEntryWithStripe(
+    environment: PaymentEnvironment,
+    entryId: string,
+): Promise<'paid' | 'processing' | 'unpaid'> {
+    const { db, gateway } = environment
+    const pending = await db
+        .select({ sessionId: payments.stripeSessionId })
+        .from(payments)
+        .where(and(
+            eq(payments.entryId, entryId),
+            eq(payments.kind, 'entry'),
+            eq(payments.method, 'stripe'),
+            eq(payments.status, 'pending'),
+        ))
+
+    let isProcessing = false
+    for (const { sessionId } of pending) {
+        if (sessionId === null) {
+            continue
+        }
+
+        const session = await gateway.retrieveCheckout(sessionId)
+        const command = commandFromSession(session)
+        if (command.kind === 'paid') {
+            await confirmPayment(environment, command)
+            return 'paid'
+        }
+
+        if (session.status === 'complete') {
+            isProcessing = true
+        } else if (session.status === 'expired') {
+            await failCheckout(db, sessionId)
+        }
+    }
+
+    return isProcessing ? 'processing' : 'unpaid'
+}
+
+/**
+ * Deals with this entry’s earlier Checkouts of the same kind that are still pending, before a
+ * new one is made. A paid one is confirmed now. An open one is closed in Stripe, so it can’t be
+ * paid as well. If Stripe says it was paid just as we closed it, that payment is confirmed.
+ */
+async function settleEarlierCheckouts(
+    environment: PaymentEnvironment,
+    entryId: string,
+    kind: PaymentKind,
+): Promise<'clear' | 'alreadyPaid' | 'processing'> {
+    const { db, gateway } = environment
+    const earlier = await db
+        .select({ sessionId: payments.stripeSessionId })
+        .from(payments)
+        .where(and(
+            eq(payments.entryId, entryId),
+            eq(payments.kind, kind),
+            eq(payments.method, 'stripe'),
+            eq(payments.status, 'pending'),
+        ))
+
+    for (const { sessionId } of earlier) {
+        if (sessionId === null) {
+            continue
+        }
+
+        let session = await gateway.retrieveCheckout(sessionId)
+        if (session.status === 'open') {
+            try {
+                await gateway.expireCheckout(sessionId)
+                await failCheckout(db, sessionId)
+                continue
+            } catch (error) {
+                // It may have been paid a moment ago. Look again before giving up.
+                session = await gateway.retrieveCheckout(sessionId)
+                if (session.status === 'open') {
+                    throw error
+                }
+            }
+        }
+
+        const command = commandFromSession(session)
+        if (command.kind === 'paid') {
+            await confirmPayment(environment, command)
+            return 'alreadyPaid'
+        }
+
+        if (session.status === 'complete') {
+            return 'processing'
+        }
+
+        await failCheckout(db, sessionId)
+    }
+
+    return 'clear'
 }
 
 /**
@@ -507,8 +631,12 @@ export async function reconcileCheckout(environment: PaymentEnvironment, session
     }
 }
 
-/** Checkouts checked per run. A flood of pending ones must not make the tick run out of time. */
-export const RECONCILE_BATCH = 20
+/**
+ * Checkouts checked per run. A flood of pending ones must not make the tick run out of time,
+ * and the run also stops at its time budget. Newest first: a player who has just paid matters
+ * more than a page someone left open an hour ago, which Stripe will close by itself.
+ */
+export const RECONCILE_BATCH = 50
 
 export interface ReconcileReport {
     readonly checked: number
@@ -538,7 +666,7 @@ export async function reconcilePendingCheckouts(
             gte(payments.createdAt, new Date(now.getTime() - 24 * HOUR_MS)),
             lte(payments.createdAt, new Date(now.getTime() - 2 * 60 * 1000)),
         ))
-        .orderBy(payments.createdAt)
+        .orderBy(desc(payments.createdAt))
         .limit(RECONCILE_BATCH)
 
     let confirmed = 0

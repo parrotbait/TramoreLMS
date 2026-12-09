@@ -106,11 +106,13 @@ function ProblemNotice({ problem, override }: { readonly problem: Problem; reado
 
     const message = override ?? (problem === 'nameTaken'
         ? 'Someone already has that name. Try adding a letter or a nickname.'
-        : problem === 'closed'
-            ? 'Entries have closed.'
-            : problem === 'busy'
-                ? 'Lots of people are entering right now. Please try again in a few minutes.'
-                : 'We couldn’t open the payment page. Please try again in a minute.')
+        : problem === 'processing'
+            ? 'Your earlier payment is still going through. Please don’t pay again. We’ll email you when it’s done.'
+            : problem === 'closed'
+                ? 'Entries have closed.'
+                : problem === 'busy'
+                    ? 'Lots of people are entering right now. Please try again in a few minutes.'
+                    : 'We couldn’t open the payment page. Please try again in a minute.')
 
     return <p role="alert" className="rounded-xl border-2 border-maroon bg-subtle px-3 py-2 text-sm font-semibold">{message}</p>
 }

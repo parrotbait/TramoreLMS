@@ -100,7 +100,7 @@ The tick and the payment code write alerts to Admin → Alerts. The next tick em
 | Admin changed their own entry | An admin who also plays set their own result, withdrew, or recorded a buy-back for their own entry. It is allowed, and everyone is told. | Check it is right. |
 | Payment: renamed | A player paid after their name hold ran out, and someone else had taken the name. They got a new name. | Rename them on the Entries page if needed. |
 | Payment: paid while withdrawn | A withdrawn entry paid. | Refund in Stripe, or reinstate the entry. |
-| Payment: duplicate | The same entry paid twice. | Refund one payment in the Stripe dashboard. |
+| Payment: duplicate | The same entry paid twice. | Entries → find the player → “Charged twice” → **Refund this one**. It refunds through Stripe, keeps the entry paid by the other payment, and closes the alert. Don’t refund in the Stripe dashboard: the site would still count both payments. |
 | Payment: late buy-back | A buy-back was paid after the Week 2 cut-off. It was applied anyway. | Decide whether to keep it. If not, refund it and use a pick override. |
 | Payment: buy-back for inactive entry | A buy-back came in for an entry that isn't active. | Refund the buy-back in Stripe. |
 
@@ -306,7 +306,7 @@ Do this once, on the live site, before you share the link. Tick each line.
 ### Settings
 
 - [ ] All variables in section 2 are set in Vercel for Production. `EMAIL_TRANSPORT` is `gmail`. `ENABLE_PREVIEW` is not set.
-- [ ] Stripe is in live mode. The webhook endpoint is `https://tramorelastmanstanding.ie/api/stripe/webhook`, with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired` and `checkout.session.async_payment_failed`.
+- [ ] Stripe is in live mode. The webhook endpoint is the address Vercel serves directly, with no redirect (today `https://www.tramorelastmanstanding.ie/api/stripe/webhook`). Stripe does not follow redirects: a 301, 307 or 308 counts as a failure, with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired` and `checkout.session.async_payment_failed`.
 - [ ] All migrations are applied to Neon (section 6).
 - [ ] The admin home page says “✓ Last backup … ago”, the backup job is on cron-job.org every 6 hours, and you have restored one into a scratch database at least once (section 6, “Backups”).
 - [ ] cron-job.org calls `/api/cron/tick` every 10 minutes with the `Authorization: Bearer <CRON_SECRET>` header. The last run returned 200.

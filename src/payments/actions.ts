@@ -19,12 +19,12 @@ import { goToCheckout, paymentEnvironment } from './checkout-start'
 import { holdExpiresAt } from './entry-rules'
 import type { EntryFieldError } from './entry-rules'
 import { beginCheckout, startEntry } from './service'
-import type { CheckoutStart } from './service'
+import type { BeginCheckoutResult, CheckoutStart } from './service'
 
 export interface EntryFormState {
     readonly values: { readonly displayName: string; readonly email: string }
     readonly errors: Readonly<Partial<Record<'displayName' | 'email', EntryFieldError>>>
-    readonly problem: 'nameTaken' | 'alreadyIn' | 'closed' | 'busy' | 'paymentUnavailable' | null
+    readonly problem: 'nameTaken' | 'alreadyIn' | 'processing' | 'closed' | 'busy' | 'paymentUnavailable' | null
 }
 
 export async function startEntryAction(_previous: EntryFormState, formData: FormData): Promise<EntryFormState> {
@@ -43,6 +43,8 @@ export async function startEntryAction(_previous: EntryFormState, formData: Form
                 return { values, errors: {}, problem: 'nameTaken' }
             case 'alreadyIn':
                 return { values, errors: {}, problem: 'alreadyIn' }
+            case 'processing':
+                return { values, errors: {}, problem: 'processing' }
             case 'closed':
                 return { values, errors: {}, problem: 'closed' }
             case 'busy':
@@ -70,7 +72,7 @@ export async function payAction(formData: FormData) {
 
     const db = getDatabase()
     await db.update(entries).set({ holdExpiresAt: holdExpiresAt(new Date()) }).where(eq(entries.id, entry.id))
-    await goToCheckout(await beginCheckout(await paymentEnvironment(), entry.id, 'entry'))
+    await goToStarted(await beginCheckout(await paymentEnvironment(), entry.id, 'entry'))
 }
 
 /** The buy-back button, for Week 1 losers until the Week 2 cut-off (rule 3). */
@@ -94,7 +96,21 @@ export async function buyBackAction(formData: FormData) {
         redirect('/pick')
     }
 
-    await goToCheckout(await beginCheckout(await paymentEnvironment(), entry.id, 'buyback'))
+    await goToStarted(await beginCheckout(await paymentEnvironment(), entry.id, 'buyback'))
+}
+
+/**
+ * Opens Stripe, unless an earlier payment for this entry turned out to be paid or still going
+ * through. Then the pick screen says where things stand, and nobody is charged twice.
+ */
+async function goToStarted(started: BeginCheckoutResult): Promise<never> {
+    switch (started.kind) {
+        case 'checkout':
+            return goToCheckout(started.checkout)
+        case 'alreadyPaid':
+        case 'processing':
+            redirect('/pick')
+    }
 }
 
 /** The entry, if it belongs to the signed-in person. */

@@ -30,11 +30,19 @@ export interface FakeGateway extends PaymentGateway {
     /** Every session id Stripe was asked about. */
     readonly retrievals: string[]
     readonly refunds: string[]
+    /** Every session Stripe was asked to close. */
+    readonly expired: string[]
     readonly sessions: Map<string, FakeStripeSession & { request: CheckoutRequest }>
     /** What Stripe reports for a session. Sessions not set here are open and unpaid. */
     setSession(sessionId: string, state: FakeStripeSession): void
     /** Makes retrieveCheckout throw for this session. */
     failRetrieval(sessionId: string): void
+    /** The player pays this session just as we try to close it, so Stripe refuses to close it. */
+    payWhileExpiring(sessionId: string): void
+    /** The idempotency key given with each refund, in order. */
+    readonly refundKeys: (string | undefined)[]
+    /** Makes the next refund fail, as if Stripe were down. */
+    failNextRefund(): void
 }
 
 export function fakeGateway(): FakeGateway {
@@ -43,11 +51,17 @@ export function fakeGateway(): FakeGateway {
     const refunds: string[] = []
     const sessions = new Map<string, FakeStripeSession & { request: CheckoutRequest }>()
     const failing = new Set<string>()
+    const expired: string[] = []
+    const paysWhileExpiring = new Set<string>()
+    const refundKeys: (string | undefined)[] = []
+    let isNextRefundFailing = false
 
     return {
         requests,
         retrievals,
         refunds,
+        refundKeys,
+        expired,
         sessions,
         setSession: (sessionId, state) => {
             const existing = sessions.get(sessionId)
@@ -59,6 +73,12 @@ export function fakeGateway(): FakeGateway {
         },
         failRetrieval: (sessionId) => {
             failing.add(sessionId)
+        },
+        payWhileExpiring: (sessionId) => {
+            paysWhileExpiring.add(sessionId)
+        },
+        failNextRefund: () => {
+            isNextRefundFailing = true
         },
         createCheckout: async (request) => {
             requests.push(request)
@@ -87,8 +107,37 @@ export function fakeGateway(): FakeGateway {
         feeCents: async () => {
             return STRIPE_FEE_CENTS
         },
-        refund: async (paymentIntentId) => {
+        refund: async (paymentIntentId, idempotencyKey) => {
+            if (isNextRefundFailing) {
+                isNextRefundFailing = false
+                throw new Error('Stripe is down')
+            }
+
+            // Stripe returns the first refund again for a key it has seen, and refunds nothing more.
+            if (idempotencyKey !== undefined && refundKeys.includes(idempotencyKey)) {
+                return
+            }
+
             refunds.push(paymentIntentId)
+            refundKeys.push(idempotencyKey)
+        },
+        expireCheckout: async (sessionId) => {
+            const session = sessions.get(sessionId)
+            if (session === undefined) {
+                throw new Error(`Stripe could not find ${sessionId}`)
+            }
+
+            if (paysWhileExpiring.has(sessionId)) {
+                sessions.set(sessionId, { ...session, status: 'complete', paymentStatus: 'paid' })
+            }
+
+            const now = sessions.get(sessionId)
+            if (now?.status !== 'open') {
+                throw new Error(`Only an open session can be expired. ${sessionId} is ${now?.status ?? 'missing'}.`)
+            }
+
+            expired.push(sessionId)
+            sessions.set(sessionId, { ...now, status: 'expired' })
         },
     }
 }

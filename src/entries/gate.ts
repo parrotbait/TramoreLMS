@@ -25,6 +25,8 @@ export type EntryGate =
     /** At least one paid entry. `unpaid` lists other entries still waiting for payment. */
     | { readonly kind: 'ready'; readonly paid: readonly MyEntry[]; readonly unpaid: readonly MyEntry[] }
     | { readonly kind: 'paymentPending'; readonly entry: MyEntry }
+    /** Stripe has the payment, but it has not finished going through. Paying again would charge twice. */
+    | { readonly kind: 'paymentProcessing'; readonly entry: MyEntry }
     | { readonly kind: 'holdExpired'; readonly entry: MyEntry }
     | { readonly kind: 'withdrawn' }
     | { readonly kind: 'noEntry' }

@@ -28,6 +28,7 @@ import {
 import { notifyAdminsOfSignUp } from '../sign-up-notice'
 import {
     beginCheckout,
+    checkPendingEntryWithStripe,
     claimCheckoutSignIn,
     confirmPayment,
     expireHolds,
@@ -401,7 +402,7 @@ describe('taking the payment', () => {
         const active = await activeEntry('Aoife', 'aoife@example.ie')
         const second = await beginCheckout(environment(), active.entryId, 'entry')
         const secondSession = gateway.requests.length === 2 ? `cs_test_${gateway.requests.length}` : ''
-        expect(second.url).toContain(secondSession)
+        expect(second.kind === 'checkout' ? second.checkout.url : '').toContain(secondSession)
 
         const result = await confirmPayment(environment(), paid(active.entryId, secondSession))
 
@@ -948,5 +949,134 @@ describe('what the database itself refuses', () => {
         ).rejects.toThrow()
         expect(await db.select().from(people)).toHaveLength(1)
         expect(await db.select().from(weeks)).not.toHaveLength(0)
+    })
+})
+
+describe('never two open payment pages for one entry', () => {
+    it('closes the earlier Stripe page before opening a new one, so the player can’t pay both', async () => {
+        const { gateway, environment, enter } = await rig()
+        const first = await enter('Aoife', 'aoife@example.ie')
+
+        const again = await startEntry(environment(), { displayName: 'Aoife', email: 'aoife@example.ie' })
+
+        expect(again.kind).toBe('checkout')
+        expect(gateway.expired).toEqual([first.sessionId])
+        const rows = await paymentsOf(first.entryId)
+        expect(rows.map((row) => {
+            return `${row.stripeSessionId}:${row.status}`
+        }).sort()).toEqual([`${first.sessionId}:failed`, 'cs_test_2:pending'])
+    })
+
+    it('lets the player in, and opens nothing new, when the earlier page turns out to be paid', async () => {
+        const { db, gateway, environment, enter } = await rig()
+        const first = await enter('Aoife', 'aoife@example.ie')
+        gateway.setSession(first.sessionId, { status: 'complete', paymentStatus: 'paid' })
+
+        const again = await startEntry(environment(), { displayName: 'Aoife', email: 'aoife@example.ie' })
+
+        expect(again.kind).toBe('alreadyIn')
+        expect(gateway.requests).toHaveLength(1)
+        expect((await entryOf(first.entryId)).status).toBe('active')
+        expect(await db.select().from(alerts)).toEqual([])
+    })
+
+    it('confirms a payment made just as the earlier page is closed, and charges nothing more', async () => {
+        const { gateway, environment, enter } = await rig()
+        const first = await enter('Aoife', 'aoife@example.ie')
+        gateway.payWhileExpiring(first.sessionId)
+
+        const again = await startEntry(environment(), { displayName: 'Aoife', email: 'aoife@example.ie' })
+
+        expect(again.kind).toBe('alreadyIn')
+        expect(gateway.requests).toHaveLength(1)
+        expect((await entryOf(first.entryId)).status).toBe('active')
+    })
+
+    it('does not open a second page while the earlier payment is still going through', async () => {
+        const { gateway, environment, enter } = await rig()
+        const first = await enter('Aoife', 'aoife@example.ie')
+        gateway.setSession(first.sessionId, { status: 'complete', paymentStatus: 'unpaid' })
+
+        const again = await startEntry(environment(), { displayName: 'Aoife', email: 'aoife@example.ie' })
+
+        expect(again.kind).toBe('processing')
+        expect(gateway.requests).toHaveLength(1)
+        expect((await entryOf(first.entryId)).status).toBe('pending')
+    })
+
+    it('does the same for the Pay button on “Finish your payment”', async () => {
+        const { gateway, environment, enter } = await rig()
+        const first = await enter('Aoife', 'aoife@example.ie')
+
+        const second = await beginCheckout(environment(), first.entryId, 'entry')
+        gateway.setSession('cs_test_2', { status: 'complete', paymentStatus: 'paid' })
+        const third = await beginCheckout(environment(), first.entryId, 'entry')
+
+        expect(second.kind).toBe('checkout')
+        expect(gateway.expired).toEqual([first.sessionId])
+        expect(third.kind).toBe('alreadyPaid')
+        expect(gateway.requests).toHaveLength(2)
+        expect((await entryOf(first.entryId)).status).toBe('active')
+    })
+
+    it('closes an earlier buy-back page too, so a buy-back is only paid once', async () => {
+        const { db, gateway, environment, activeEntry, paid } = await rig()
+        const active = await activeEntry('Aoife', 'aoife@example.ie')
+        await beginCheckout(environment(), active.entryId, 'buyback')
+        await beginCheckout(environment(), active.entryId, 'buyback')
+
+        expect(gateway.expired).toEqual(['cs_test_2'])
+        await confirmPayment(environment(), paid(active.entryId, 'cs_test_3', { paymentKind: 'buyback', amountCents: BUYBACK_FEE_CENTS }))
+
+        expect((await entryOf(active.entryId)).boughtBack).toBe(true)
+        expect(await db.select().from(alerts)).toEqual([])
+    })
+
+    it('leaves a paid entry payment alone when a buy-back page is opened', async () => {
+        const { gateway, environment, activeEntry } = await rig()
+        const active = await activeEntry('Aoife', 'aoife@example.ie')
+
+        await beginCheckout(environment(), active.entryId, 'buyback')
+
+        expect(gateway.expired).toEqual([])
+        expect(gateway.retrievals).toEqual([])
+    })
+})
+
+describe('checking an unpaid entry with Stripe before asking for payment', () => {
+    it('lets in a player whose payment went through but was never confirmed', async () => {
+        const { gateway, environment, enter } = await rig()
+        const first = await enter('Aoife', 'aoife@example.ie')
+        gateway.setSession(first.sessionId, { status: 'complete', paymentStatus: 'paid' })
+
+        expect(await checkPendingEntryWithStripe(environment(), first.entryId)).toBe('paid')
+        expect((await entryOf(first.entryId)).status).toBe('active')
+    })
+
+    it('says a payment is still going through, and changes nothing', async () => {
+        const { gateway, environment, enter } = await rig()
+        const first = await enter('Aoife', 'aoife@example.ie')
+        gateway.setSession(first.sessionId, { status: 'complete', paymentStatus: 'unpaid' })
+
+        expect(await checkPendingEntryWithStripe(environment(), first.entryId)).toBe('processing')
+        expect((await entryOf(first.entryId)).status).toBe('pending')
+    })
+
+    it('leaves an open page open, as the player may be paying in another tab', async () => {
+        const { gateway, environment, enter } = await rig()
+        const first = await enter('Aoife', 'aoife@example.ie')
+
+        expect(await checkPendingEntryWithStripe(environment(), first.entryId)).toBe('unpaid')
+        expect(gateway.expired).toEqual([])
+        expect((await paymentsOf(first.entryId))[0]?.status).toBe('pending')
+    })
+
+    it('marks an expired page as failed', async () => {
+        const { gateway, environment, enter } = await rig()
+        const first = await enter('Aoife', 'aoife@example.ie')
+        gateway.setSession(first.sessionId, { status: 'expired', paymentStatus: 'unpaid' })
+
+        expect(await checkPendingEntryWithStripe(environment(), first.entryId)).toBe('unpaid')
+        expect((await paymentsOf(first.entryId))[0]?.status).toBe('failed')
     })
 })

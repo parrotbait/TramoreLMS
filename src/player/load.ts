@@ -26,6 +26,8 @@ import type { EntryGate, MyEntry } from '@/entries/gate'
 import { entriesForPerson } from '@/entries/queries'
 import { ensureLocked } from '@/jobs/tick'
 import { crestUrlOf } from '@/lib/crests'
+import { paymentEnvironment } from '@/payments/checkout-start'
+import { checkPendingEntryWithStripe } from '@/payments/service'
 import type { ViewContext } from '@/view-models/context'
 
 export const ENTRY_COOKIE = 'lms_entry'
@@ -56,8 +58,27 @@ export const loadPlayerPage = cache(async (): Promise<PlayerPage> => {
 
     const db = getDatabase()
     const now = new Date()
-    const entries = await entriesForPerson(db, session.personId)
-    const gate = entryGate(entries, now)
+    let entries = await entriesForPerson(db, session.personId)
+    let gate = entryGate(entries, now)
+
+    // Before asking an unpaid player to pay, or to enter again, ask Stripe whether they already
+    // have. A payment whose confirmation went missing is confirmed here, and the player goes
+    // straight in. Once Stripe has closed a page it is marked failed, so this asks only once.
+    if (gate.kind === 'paymentPending' || gate.kind === 'holdExpired') {
+        const held = gate.entry
+        const environment = await paymentEnvironment()
+        const found = await checkPendingEntryWithStripe(environment, held.entryId).catch((error: unknown) => {
+            console.warn(`Could not check entry ${held.entryId} with Stripe:`, error)
+            return 'unpaid' as const
+        })
+        if (found === 'paid') {
+            entries = await entriesForPerson(db, session.personId)
+            gate = entryGate(entries, now)
+        } else if (found === 'processing') {
+            gate = { kind: 'paymentProcessing', entry: held }
+        }
+    }
+
     if (gate.kind !== 'ready') {
         return { kind: 'gate', session, gate }
     }

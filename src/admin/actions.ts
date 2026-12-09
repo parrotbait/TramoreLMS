@@ -39,6 +39,7 @@ import { addedEntryEmail } from '@/email/templates'
 import { mailerFromEnv } from '@/email/mailer'
 import { fetchFootballData } from '@/feeds/football-data'
 import { displayNameKey } from '@/lib/display-name'
+import { formatEuro } from '@/lib/format'
 import { isUuid } from '@/lib/ids'
 import { nameWithSuffix, validateEntryForm } from '@/payments/entry-rules'
 import { notifyAdminsOfSignUp } from '@/payments/sign-up-notice'
@@ -48,6 +49,8 @@ import { gatewayFromEnv } from '@/payments/stripe'
 import { recordAudit, requiredReason } from './audit'
 import { deleteDraftCompetition } from './delete-competition'
 import { deleteEntries } from './delete-entries'
+import { refundExtraPayment } from './refund-extra'
+import type { RefundExtraResult } from './refund-extra'
 import { checkCutoffMove, isOwnEntry, parseDublinDateTime, parseEuro, parseFixtureOverride, seasonOf, withdrawalWeek } from './forms'
 import { changePersonEmail } from './people'
 import { requireAdmin } from './guard'
@@ -987,5 +990,50 @@ export async function deleteChosenEntriesAction(competitionId: string, formData:
             back(page, 'error', `Not deleted: ${result.names.join(', ')} paid by cash or Revolut. Tick the box to say those were only tests, then try again.`)
         case 'deleted':
             back(page, 'notice', `Deleted ${result.entries} ${result.entries === 1 ? 'player' : 'players'}.`)
+    }
+}
+
+/**
+ * Refunds a second Stripe payment for the same thing, for example a player charged twice
+ * for one entry. The entry stays paid by the other payment.
+ */
+export async function refundExtraPaymentAction(paymentId: string, formData: FormData) {
+    const admin = await requireAdmin()
+    requireId(paymentId)
+    const db = getDatabase()
+    const [row] = await db
+        .select({ competitionId: entries.competitionId, displayName: entries.displayName })
+        .from(payments)
+        .innerJoin(entries, eq(entries.id, payments.entryId))
+        .where(eq(payments.id, paymentId))
+    if (row === undefined) {
+        back('/admin', 'error', 'No such payment.')
+    }
+
+    const page = `/admin/c/${row.competitionId}/entries`
+    const reason = requiredReason(formData.get('reason')) ?? 'Charged twice'
+    // back() works by throwing, so it must stay outside the try.
+    let result: RefundExtraResult | null = null
+    try {
+        result = await refundExtraPayment(db, gatewayFromEnv(), paymentId, admin.email, reason, new Date())
+    } catch (error) {
+        console.error(`Could not refund payment ${paymentId}:`, error)
+    }
+
+    if (result === null) {
+        back(page, 'error', 'Stripe didn’t take the refund, so nothing changed. Try again in a minute.')
+    }
+
+    switch (result.kind) {
+        case 'refunded':
+            back(page, 'notice', `Refunded ${formatEuro(result.amountCents)} to “${row.displayName}”. Their entry stays paid.`)
+        case 'onlyPayment':
+            back(page, 'error', `That is “${row.displayName}”’s only payment, so it isn’t extra. Nothing was refunded.`)
+        case 'notPaid':
+            back(page, 'error', 'That payment has already been refunded.')
+        case 'notStripe':
+            back(page, 'error', 'Only card payments can be refunded here. Hand cash or Revolut back yourself.')
+        case 'noPayment':
+            back(page, 'error', 'No such payment.')
     }
 }

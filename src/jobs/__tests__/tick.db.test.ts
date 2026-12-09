@@ -197,7 +197,7 @@ describe('checking payments', () => {
         expect(gateway.retrievals).toEqual([])
     })
 
-    it('checks at most a batch of pending payments, oldest first, so a flood cannot use up the tick', async () => {
+    it('checks at most a batch of pending payments, newest first, so a flood cannot use up the tick', async () => {
         const { startEntry } = await import('@/payments/service')
         await seedCompetition(database.db)
         const gateway = fakeGateway()
@@ -206,12 +206,21 @@ describe('checking payments', () => {
             await startEntry(environment, { displayName: `Player ${index}`, email: `p${index}@example.ie` })
         }
 
+        // Each payment a minute older than the one after it. cs_test_1 is the oldest.
         const { payments } = await import('@/db/schema')
-        await database.db.update(payments).set({ createdAt: new Date(NOW.getTime() - 60 * 60 * 1000) })
+        const rows = await database.db.select().from(payments)
+        for (const row of rows) {
+            const order = Number((row.stripeSessionId ?? '').replace('cs_test_', ''))
+            await database.db.update(payments)
+                .set({ createdAt: new Date(NOW.getTime() - (120 - order) * 60 * 1000) })
+                .where(eq(payments.id, row.id))
+        }
         const report = await reconcilePendingCheckouts(environment)
 
         expect(report.checked).toBe(RECONCILE_BATCH)
         expect(gateway.retrievals).toHaveLength(RECONCILE_BATCH)
+        expect(gateway.retrievals[0]).toBe(`cs_test_${RECONCILE_BATCH + 5}`)
+        expect(gateway.retrievals).not.toContain('cs_test_1')
     })
 
     it('stops checking once its time is up, and leaves the rest for the next run', async () => {

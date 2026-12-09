@@ -6,6 +6,7 @@ import {
     addEntryAction,
     changeEmailAction,
     recordBuybackAction,
+    refundExtraPaymentAction,
     removePersonAction,
     renameEntryAction,
     withdrawEntryAction,
@@ -100,6 +101,7 @@ export default async function EntriesPage({ params, searchParams }: EntriesProps
                                         <p className="text-xs text-muted">{paymentsSummary(entryPayments)}</p>
                                     </div>
                                 </div>
+                                <ExtraPayments payments={entryPayments} />
                                 {entry.status === 'withdrawn'
                                     ? null
                                     : (
@@ -189,6 +191,48 @@ export default async function EntriesPage({ params, searchParams }: EntriesProps
 /** A person whose email was removed (on request, or by the 90-day clean-up) has a placeholder address. */
 function isRemoved(email: string | undefined): boolean {
     return email?.endsWith('@removed.invalid') ?? false
+}
+
+/**
+ * A player charged twice for the same thing. Every card payment after the first can be
+ * refunded here. The first stays, so the entry stays paid.
+ */
+function ExtraPayments({ payments }: { readonly payments: readonly PaymentRow[] }) {
+    const extras = (['entry', 'buyback'] as const).flatMap((kind) => {
+        const paid = payments
+            .filter((payment) => {
+                return payment.kind === kind && payment.status === 'paid'
+            })
+            .sort((left, right) => {
+                return left.createdAt.getTime() - right.createdAt.getTime()
+            })
+
+        return paid.length > 1
+            ? paid.slice(1).filter((payment) => {
+                return payment.method === 'stripe'
+            })
+            : []
+    })
+    if (extras.length === 0) {
+        return null
+    }
+
+    return (
+        <div className="space-y-2 rounded-xl border-2 border-maroon bg-subtle px-3 py-2">
+            <p className="text-sm font-semibold">Charged twice. Refund the extra card payment.</p>
+            {extras.map((payment) => {
+                return (
+                    <form key={payment.id} action={refundExtraPaymentAction.bind(null, payment.id)} className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm">
+                            {formatEuro(payment.amountCents)} {payment.kind === 'buyback' ? 'buy-back' : 'entry'}, paid {formatDublin(payment.createdAt)}
+                        </span>
+                        <input type="hidden" name="reason" value="Charged twice" />
+                        <Submit tone="danger" pendingLabel="Refunding…">Refund this one</Submit>
+                    </form>
+                )
+            })}
+        </div>
+    )
 }
 
 function statusOf(entry: AdminCompetition['rows']['entries'][number], data: AdminCompetition): string {

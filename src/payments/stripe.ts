@@ -30,7 +30,10 @@ export interface PaymentGateway {
     retrieveCheckout(sessionId: string): Promise<Stripe.Checkout.Session>
     /** Stripe's fee for a completed payment, in cents. 0 if it is not known yet. */
     feeCents(paymentIntentId: string): Promise<number>
-    refund(paymentIntentId: string): Promise<void>
+    /** `idempotencyKey`: asking again with the same key never refunds a second time. */
+    refund(paymentIntentId: string, idempotencyKey?: string): Promise<void>
+    /** Closes an open Checkout, so it can no longer be paid. Stripe refuses if it is already complete. */
+    expireCheckout(sessionId: string): Promise<void>
 }
 
 const MIN_EXPIRY_MS = 31 * 60 * 1000
@@ -88,8 +91,14 @@ export function stripeGateway(secretKey: string): PaymentGateway {
             const balance = charge.balance_transaction
             return balance === null || typeof balance === 'string' ? 0 : balance.fee
         },
-        refund: async (paymentIntentId) => {
-            await stripe.refunds.create({ payment_intent: paymentIntentId })
+        refund: async (paymentIntentId, idempotencyKey) => {
+            await stripe.refunds.create(
+                { payment_intent: paymentIntentId },
+                idempotencyKey === undefined ? undefined : { idempotencyKey },
+            )
+        },
+        expireCheckout: async (sessionId) => {
+            await stripe.checkout.sessions.expire(sessionId)
         },
     }
 }

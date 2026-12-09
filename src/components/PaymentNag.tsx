@@ -18,6 +18,15 @@ export function PaymentNag({ gate, payAction }: {
     switch (gate.kind) {
         case 'paymentPending':
             return <FinishPayment entry={gate.entry} payAction={payAction} />
+        case 'paymentProcessing':
+            return (
+                <Notice title="Your payment is going through">
+                    <p>
+                        Stripe has your payment for “{gate.entry.displayName}”. It hasn’t finished yet.
+                        Please don’t pay again. We’ll email you when it’s done, and then you can pick.
+                    </p>
+                </Notice>
+            )
         case 'holdExpired':
             return (
                 <Notice title="Your payment didn’t go through">
