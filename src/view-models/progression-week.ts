@@ -20,3 +20,27 @@ export function currentProgressionWeek(weeks: readonly WeekColumn[]): number | n
 
     return live?.number ?? weeks.at(-1)?.number ?? null
 }
+
+/**
+ * How big each crest is. Early in the season there are only a few weeks, so the
+ * crests can be large. They shrink as weeks are added, so the season still fits.
+ */
+export interface CellSize {
+    /** The width of one week column, in pixels. */
+    readonly column: number
+    /** The square around each crest, in pixels. Set inline, so it never depends on a CSS class. */
+    readonly box: number
+    readonly crest: number
+}
+
+const LARGE: CellSize = { column: 64, box: 56, crest: 40 }
+const MEDIUM: CellSize = { column: 52, box: 44, crest: 30 }
+const SMALL: CellSize = { column: 40, box: 36, crest: 24 }
+
+export function cellSizeFor(weekCount: number): CellSize {
+    if (weekCount <= 4) {
+        return LARGE
+    }
+
+    return weekCount <= 8 ? MEDIUM : SMALL
+}

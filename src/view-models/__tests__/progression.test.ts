@@ -134,3 +134,42 @@ describe('buildProgression', () => {
         })).toEqual([true, false])
     })
 })
+
+describe('buildProgression: only the weeks that have unlocked', () => {
+    const season = buildState({
+        weeks: [
+            { fixtures: [['Arsenal', 'Chelsea'], ['Everton', 'Fulham']] },
+            { fixtures: [['Arsenal', 'Everton'], ['Chelsea', 'Fulham']] },
+            { fixtures: [['Arsenal', 'Fulham'], ['Chelsea', 'Everton']], open: false },
+        ],
+        entries: ['ann', 'bob', 'cat', 'dan'],
+        picks: { ann: ['Arsenal'], bob: ['Everton'], cat: ['Chelsea'], dan: ['Fulham'] },
+    })
+    const weekNumbers = (model: ProgressionModel) => {
+        return model.weeks.map((week) => {
+            return week.number
+        })
+    }
+
+    it('shows only Week 1 until Week 1 has settled, even if Week 2 already has a cut-off', () => {
+        expect(weekNumbers(buildProgression(contextOf(season, beforeCutoff(1))))).toEqual([1])
+        expect(weekNumbers(buildProgression(contextOf(season, afterWeek(1))))).toEqual([1])
+    })
+
+    it('adds Week 2 once Week 1 has settled, and nothing that has not opened', () => {
+        const settled = buildState({
+            weeks: [
+                { fixtures: [['Arsenal', 'Chelsea', '1-0'], ['Everton', 'Fulham', '1-0']] },
+                { fixtures: [['Arsenal', 'Everton'], ['Chelsea', 'Fulham']] },
+                { fixtures: [['Arsenal', 'Fulham'], ['Chelsea', 'Everton']], open: false },
+            ],
+            entries: ['ann', 'bob', 'cat', 'dan'],
+            picks: { ann: ['Arsenal'], bob: ['Everton'], cat: ['Chelsea'], dan: ['Fulham'] },
+        })
+
+        const model = buildProgression(contextOf(settled, afterWeek(1)))
+
+        expect(weekNumbers(model)).toEqual([1, 2])
+        expect(cellsOf(model, 'ann')).toHaveLength(2)
+    })
+})

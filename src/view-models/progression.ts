@@ -59,9 +59,15 @@ export interface ProgressionModel {
 
 export function buildProgression(context: ViewContext): ProgressionModel {
     const { state, standings, now } = context
+    // Only the weeks that have unlocked: opened, with the week before them settled. Week 1 is
+    // always there, so the grid is never empty. Later weeks join as the season goes on.
     const weeks = [...state.weeks]
         .filter((week) => {
             return week.number <= state.finalWeek
+        })
+        .filter((week) => {
+            return week.number === 1
+                || (week.cutoffAt !== null && week.number <= standings.lastSettledWeek + 1)
         })
         .sort((left, right) => {
             return left.number - right.number

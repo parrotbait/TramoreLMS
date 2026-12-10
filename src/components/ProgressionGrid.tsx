@@ -20,13 +20,17 @@ import type {
     ProgressionRow,
     ProgressionWeek,
 } from '@/view-models/progression'
-import { currentProgressionWeek } from '@/view-models/progression-week'
+import { isEntryStillIn, withEntryFirst } from '@/view-models/progression-order'
+import { cellSizeFor, currentProgressionWeek } from '@/view-models/progression-week'
+import type { CellSize } from '@/view-models/progression-week'
 
 import { TeamCrest } from './TeamCrest'
 
-/** The name column is a fixed width. The week columns share what is left. */
-const NAME_COLUMN = '14rem'
-const WEEK_COLUMN = '2.5rem'
+/**
+ * The name column has plenty of room. The weeks sit straight after it, each a fixed width,
+ * so a short season starts at the left and grows to the right. Any space left over is at the end.
+ */
+const NAME_COLUMN_PX = 224
 
 type Filter =
     | 'everyone'
@@ -46,12 +50,14 @@ interface ProgressionGridProps {
 
 export function ProgressionGrid({ model, highlightEntryId }: ProgressionGridProps) {
     const scroller = useRef<HTMLDivElement>(null)
-    const [filter, setFilter] = useState<Filter>('everyone')
+    // A player who is still in starts on “Still in”, with their own row first. Everyone else sees everyone.
+    const [filter, setFilter] = useState<Filter>(isEntryStillIn(model.sections, highlightEntryId) ? 'stillIn' : 'everyone')
     const [query, setQuery] = useState('')
     const [selection, setSelection] = useState<Selection | null>(null)
 
     // Open on the week that is being played, not on the last week of the season.
     const currentWeek = currentProgressionWeek(model.weeks)
+    const size = cellSizeFor(model.weeks.length)
     useEffect(() => {
         const element = scroller.current
         const column = element?.querySelector<HTMLElement>(`[data-week="${currentWeek}"]`)
@@ -68,7 +74,7 @@ export function ProgressionGrid({ model, highlightEntryId }: ProgressionGridProp
 
     const sections = useMemo(() => {
         const needle = normalise(query)
-        return model.sections
+        return withEntryFirst(model.sections, highlightEntryId)
             .filter((section) => {
                 return filter === 'everyone' || section.isStillIn
             })
@@ -83,7 +89,7 @@ export function ProgressionGrid({ model, highlightEntryId }: ProgressionGridProp
             .filter((section) => {
                 return section.rows.length > 0
             })
-    }, [model.sections, filter, query])
+    }, [model.sections, highlightEntryId, filter, query])
 
     const stillInCount = model.sections.find((section) => {
         return section.isStillIn
@@ -124,13 +130,13 @@ export function ProgressionGrid({ model, highlightEntryId }: ProgressionGridProp
 
             <div ref={scroller} className="overflow-x-auto rounded-2xl border border-line bg-surface">
                 <table
-                    className="w-full table-fixed border-separate border-spacing-0 text-sm"
-                    style={{ minWidth: `calc(${NAME_COLUMN} + ${model.weeks.length} * ${WEEK_COLUMN})` }}
+                    className="table-fixed border-separate border-spacing-0 text-sm"
+                    style={{ width: NAME_COLUMN_PX + model.weeks.length * size.column }}
                 >
                     <colgroup>
-                        <col style={{ width: NAME_COLUMN }} />
+                        <col style={{ width: NAME_COLUMN_PX }} />
                         {model.weeks.map((week) => {
-                            return <col key={week.number} style={{ minWidth: WEEK_COLUMN }} />
+                            return <col key={week.number} style={{ width: size.column }} />
                         })}
                     </colgroup>
                     <thead>
@@ -178,6 +184,7 @@ export function ProgressionGrid({ model, highlightEntryId }: ProgressionGridProp
                                 {section.rows.map((row) => {
                                     return (
                                         <PlayerRow
+                                            size={size}
                                             key={row.entryId}
                                             row={row}
                                             weeks={model.weeks}
@@ -238,7 +245,8 @@ function FilterButton({ isActive, onClick, children }: {
     )
 }
 
-function PlayerRow({ row, weeks, isHighlighted, selection, onSelect }: {
+function PlayerRow({ size, row, weeks, isHighlighted, selection, onSelect }: {
+    readonly size: CellSize
     readonly row: ProgressionRow
     readonly weeks: readonly ProgressionWeek[]
     readonly isHighlighted: boolean
@@ -269,6 +277,7 @@ function PlayerRow({ row, weeks, isHighlighted, selection, onSelect }: {
                 return (
                     <td key={week.number} className={cellClass}>
                         <Cell
+                            size={size}
                             cell={cell}
                             label={describe(row, week, cell)}
                             isSelected={isSelectedCell(selection, row, week)}
@@ -283,7 +292,8 @@ function PlayerRow({ row, weeks, isHighlighted, selection, onSelect }: {
     )
 }
 
-function Cell({ cell, label, isSelected, onSelect }: {
+function Cell({ size, cell, label, isSelected, onSelect }: {
+    readonly size: CellSize
     readonly cell: ProgressionCell
     readonly label: string
     readonly isSelected: boolean
@@ -291,9 +301,16 @@ function Cell({ cell, label, isSelected, onSelect }: {
 }) {
     switch (cell.kind) {
         case 'empty':
-            return <span className="mx-auto block h-9 w-9" aria-hidden="true" />
+            return <span className="mx-auto block" style={{ width: size.box, height: size.box }} aria-hidden="true" />
         case 'hidden':
-            return <span title={label} aria-label={label} className="mx-auto block h-9 w-9 rounded-lg border border-dashed border-line" />
+            return (
+                <span
+                    title={label}
+                    aria-label={label}
+                    className="mx-auto block rounded-lg border border-dashed border-line"
+                    style={{ width: size.box, height: size.box }}
+                />
+            )
         case 'noPick':
         case 'pick':
             break
@@ -320,10 +337,11 @@ function Cell({ cell, label, isSelected, onSelect }: {
             onClick={onSelect}
             onMouseEnter={onSelect}
             onFocus={onSelect}
-            className={`relative mx-auto flex h-9 w-9 items-center justify-center rounded-lg ${tone} ${selected}`}
+            style={{ width: size.box, height: size.box }}
+            className={`relative mx-auto flex items-center justify-center rounded-lg ${tone} ${selected}`}
         >
             {cell.kind === 'pick' && !isPass
-                ? <TeamCrest name={cell.teamName} src={cell.crestUrl} size={24} />
+                ? <TeamCrest name={cell.teamName} src={cell.crestUrl} size={size.crest} />
                 : <span className="text-[10px] font-semibold text-muted">{isPass ? 'Pass' : '—'}</span>}
             {isAuto
                 ? <span aria-hidden="true" className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-muted" />

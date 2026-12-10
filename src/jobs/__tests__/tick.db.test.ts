@@ -240,7 +240,7 @@ describe('checking payments', () => {
 })
 
 describe('the periodic fixture check', () => {
-    // 12:00 UTC is the first tick of a 6-hour window. 10:00 is not.
+    // 12:00 UTC is in the first hour of a 6-hour window. 10:00 is not.
     const checking = new Date('2026-11-20T12:00:00Z')
 
     /** The feed as it would send the two seeded weeks, plus whatever extra the test adds. */

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { currentProgressionWeek } from '../progression-week'
+import { cellSizeFor, currentProgressionWeek } from '../progression-week'
 
 const weeks = (survivors: readonly (number | null)[]) => {
     return survivors.map((survivorsAfter, index) => {
@@ -30,5 +30,16 @@ describe('currentProgressionWeek', () => {
 
     it('is nothing when there are no weeks', () => {
         expect(currentProgressionWeek([])).toBeNull()
+    })
+})
+
+describe('cellSizeFor', () => {
+    it('makes crests large while there are only a few weeks, and smaller as the season fills up', () => {
+        expect(cellSizeFor(1).crest).toBe(40)
+        expect(cellSizeFor(4).crest).toBe(40)
+        expect(cellSizeFor(5).crest).toBe(30)
+        expect(cellSizeFor(8).crest).toBe(30)
+        expect(cellSizeFor(9).crest).toBe(24)
+        expect(cellSizeFor(28).crest).toBe(24)
     })
 })

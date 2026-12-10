@@ -14,13 +14,15 @@ import { slug } from '@/lib/slug'
 
 import type { FeedMatch } from './types'
 
-/** Ticks run every 10 minutes, so a 10-minute window catches one tick in every 6 hours. */
 const CHECK_EVERY_HOURS = 6
-const TICK_MINUTES = 10
 
-/** Is this the tick that runs the check? Stateless: no record of the last run is needed. */
+/**
+ * Is this tick one that runs the check? It runs for the whole first hour of every 6, so it
+ * still runs whatever minute the tick is set to, and however often it runs. With a tick every
+ * 10 minutes it runs 6 times in that hour. That is harmless: an open alert is never raised twice.
+ */
 export function isScheduleCheckDue(now: Date): boolean {
-    return now.getUTCHours() % CHECK_EVERY_HOURS === 0 && now.getUTCMinutes() < TICK_MINUTES
+    return now.getUTCHours() % CHECK_EVERY_HOURS === 0
 }
 
 export interface AuditFixture {

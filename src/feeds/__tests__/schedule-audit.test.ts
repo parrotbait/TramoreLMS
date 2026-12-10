@@ -45,14 +45,26 @@ const feed = [
 ]
 
 describe('isScheduleCheckDue', () => {
-    it('is due for exactly one 10-minute tick in every 6 hours', () => {
+    it('runs in the first hour of every 6, whatever minute an hourly tick uses', () => {
+        const hourly = Array.from({ length: 24 }, (_, hour) => {
+            return new Date(Date.UTC(2026, 10, 25, hour, 37))
+        })
+
+        expect(hourly.filter(isScheduleCheckDue).map((tick) => {
+            return tick.toISOString().slice(11, 16)
+        })).toEqual(['00:37', '06:37', '12:37', '18:37'])
+    })
+
+    it('runs in that hour, and only then, with a tick every 10 minutes', () => {
         const ticks = Array.from({ length: 24 * 6 }, (_, index) => {
             return new Date(Date.UTC(2026, 10, 25, 0, index * 10))
         })
+        const due = ticks.filter(isScheduleCheckDue)
 
-        expect(ticks.filter(isScheduleCheckDue).map((tick) => {
-            return tick.toISOString().slice(11, 16)
-        })).toEqual(['00:00', '06:00', '12:00', '18:00'])
+        expect(due).toHaveLength(4 * 6)
+        expect(due.every((tick) => {
+            return tick.getUTCHours() % 6 === 0
+        })).toBe(true)
     })
 })
 
