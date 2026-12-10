@@ -12,9 +12,11 @@ interface StandingsViewProps {
     readonly model: StandingsModel
     readonly progression: ProgressionModel
     readonly highlightEntryId?: EntryId
+    /** For example “/picks?week=”, so each week heading opens that week's picks. */
+    readonly weekLinkPrefix?: string
 }
 
-export function StandingsView({ model, progression, highlightEntryId }: StandingsViewProps) {
+export function StandingsView({ model, progression, highlightEntryId, weekLinkPrefix }: StandingsViewProps) {
     return (
         <div className="space-y-4">
             <header>
@@ -35,7 +37,11 @@ export function StandingsView({ model, progression, highlightEntryId }: Standing
                     : null}
             </header>
 
-            <ProgressionGrid model={progression} {...(highlightEntryId === undefined ? {} : { highlightEntryId })} />
+            <ProgressionGrid
+                model={progression}
+                {...(highlightEntryId === undefined ? {} : { highlightEntryId })}
+                {...(weekLinkPrefix === undefined ? {} : { weekLinkPrefix })}
+            />
         </div>
     )
 }

@@ -16,6 +16,7 @@ export default async function StandingsPage() {
             model={buildStandings(page.context, page.prizeCents)}
             progression={buildProgression(page.context)}
             highlightEntryId={page.entry.entryId}
+            weekLinkPrefix="/picks?week="
         />
     )
 }

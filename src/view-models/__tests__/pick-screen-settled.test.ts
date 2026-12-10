@@ -9,7 +9,6 @@ import type { GameState } from '@/engine'
 import { afterWeek, buildState, cutoffOf } from '@/engine/testing/builder'
 
 import type { ViewContext } from '../context'
-import { buildPickScreen } from '../pick-screen'
 import { settledResultOf } from '../pick-screen-extras'
 
 function contextOf(state: GameState, now: Date): ViewContext {
@@ -83,13 +82,5 @@ describe('settledResultOf', () => {
         expect(result?.kind).toBe('staysIn')
         expect(result?.detail).toContain('everyone stays in')
         expect(result?.headline).not.toContain('through')
-    })
-})
-
-describe('the pick screen carries it', () => {
-    it('has the result on the model, for the first visit after a week settles', () => {
-        const model = buildPickScreen(contextOf(settled, afterWeek(1)), 'ann', 2)
-
-        expect(model.settledResult?.kind).toBe('through')
     })
 })

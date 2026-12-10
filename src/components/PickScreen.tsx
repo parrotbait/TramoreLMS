@@ -14,7 +14,6 @@ import type { FixtureDay, FixtureOption, HistoryItem, PickResult, PickScreenMode
 
 import { selectedStyleFor } from '@/theme/club-colours'
 
-import { ResultReveal } from './ResultReveal'
 import { TeamCrest } from './TeamCrest'
 import { WeekBanner } from './WeekBanner'
 
@@ -100,8 +99,6 @@ export function PickScreen({ model, pickAction, buybackAction, buybackFeeLabel }
 
     return (
         <div className="space-y-4">
-            <ResultReveal result={model.settledResult} />
-
             {isOutWithoutBuyback
                 ? null
                 : (

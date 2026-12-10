@@ -1,6 +1,7 @@
 // Created by Claude driven by Eddie Long on 2026-11-30.
 //
-// The first time a player comes back after a week has settled, say how it went.
+// The first time a player comes back after a week has settled, say how it went. The player
+// layout shows it, so it appears on Pick, Picks or Standings, whichever they open first.
 //   - Through: “You’re through!” with a short burst of confetti. It closes by
 //     itself after a couple of seconds, or on a tap.
 //   - Out: a clear “You’re out” that stays until the player taps OK. No confetti.

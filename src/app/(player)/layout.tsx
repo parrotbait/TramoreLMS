@@ -9,11 +9,13 @@ import type { ReactNode } from 'react'
 import { signOutAction } from '@/auth/actions'
 import { EntrySwitcher } from '@/components/EntrySwitcher'
 import { PaymentNag, UnpaidReminder } from '@/components/PaymentNag'
+import { ResultReveal } from '@/components/ResultReveal'
 import { SiteHeader } from '@/components/SiteHeader'
 import { SubmitButton } from '@/components/SubmitButton'
 import { payAction } from '@/payments/actions'
 import { selectEntryAction } from '@/player/actions'
 import { loadPlayerPage } from '@/player/load'
+import { settledResultOf } from '@/view-models/pick-screen-extras'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,6 +46,8 @@ export default async function PlayerLayout({ children }: { readonly children: Re
                 {page.kind === 'ready'
                     ? (
                         <>
+                            {/* “You’re through!” or “You’re out”, once a week, on whichever page they open first. */}
+                            <ResultReveal result={settledResultOf(page.context, page.entry.entryId)} />
                             {page.isDemo
                                 ? (
                                     <p className="mx-auto max-w-md rounded-xl border-2 border-gold bg-subtle px-3 py-2 text-center text-sm font-semibold">

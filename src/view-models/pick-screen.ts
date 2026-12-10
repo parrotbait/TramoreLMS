@@ -15,8 +15,8 @@ import { dublinDayKey, formatDublin, formatDublinDay, formatDublinTime } from '@
 
 import { fixtureLabelOf, fixtureScoreLabel, fixturesOf, teamNameOf } from './context'
 import type { ViewContext } from './context'
-import { crowdLines, crowdOf, fallbackTeamName, outCauseOf, settledResultOf } from './pick-screen-extras'
-import type { Crowd, SettledResult } from './pick-screen-extras'
+import { crowdLines, crowdOf, fallbackTeamName, outCauseOf } from './pick-screen-extras'
+import type { Crowd } from './pick-screen-extras'
 
 export type PickScreenStatus =
     | 'open'
@@ -119,8 +119,6 @@ export interface PickScreenModel {
     readonly fallbackTeamName: string | null
     /** Why you are out, for a player who is out. */
     readonly outCause: string | null
-    /** How your last settled week went, to show once, the first time you come back after it settled. */
-    readonly settledResult: SettledResult | null
 }
 
 /**
@@ -269,7 +267,6 @@ export function buildPickScreen(context: ViewContext, entryId: EntryId, weekNumb
             ? fallbackTeamName(context, entryId, weekNumber, cutoffAt ?? now)
             : null,
         outCause: status === 'out' ? outCauseOf(context, entryId) : null,
-        settledResult: settledResultOf(context, entryId),
         fixtures: shownFixtures.map(optionOf),
         days: groupByDay(shownFixtures, optionOf),
         postponedLabels: status === 'open'
