@@ -3,7 +3,6 @@
 // The player area: Pick, Picks and Standings. Signed-in players only
 // (Decision 19). Unpaid people see the payment screen, not the game.
 
-import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 import { signOutAction } from '@/auth/actions'
@@ -42,7 +41,7 @@ export default async function PlayerLayout({ children }: { readonly children: Re
                     </div>
                 )
                 : null}
-            <main className="mx-auto max-w-5xl space-y-4 px-4 py-4 pb-16">
+            <main className="mx-auto max-w-5xl space-y-4 px-4 py-4 pb-6">
                 {page.kind === 'ready'
                     ? (
                         <>
@@ -75,12 +74,6 @@ export default async function PlayerLayout({ children }: { readonly children: Re
                             </SubmitButton>
                         </form>
                     </div>
-                    {/* The home page sends signed-in players to Pick, so its Rules link never shows. These do. */}
-                    <nav aria-label="About the game" className="text-center text-sm">
-                        <Link href="/rules" className="font-semibold text-maroon underline">Rules</Link>
-                        {' · '}
-                        <Link href="/privacy" className="font-semibold text-maroon underline">Privacy</Link>
-                    </nav>
                 </footer>
             </main>
         </>

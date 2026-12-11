@@ -18,7 +18,7 @@ export default function PublicLayout({ children }: { readonly children: ReactNod
     return (
         <>
             <SiteHeader homeHref="/" links={LINKS} />
-            <main className="mx-auto max-w-md space-y-6 px-4 py-6 pb-16">
+            <main className="mx-auto max-w-md space-y-6 px-4 py-6 pb-6">
                 {children}
                 <footer className="pt-4 text-center text-sm">
                     <Link href="/enter" className="font-semibold text-maroon underline">Enter</Link>

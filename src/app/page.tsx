@@ -73,11 +73,6 @@ export default async function HomePage() {
                     )
                     : null}
             </section>
-            <footer className="pb-10 text-center text-sm">
-                <Link href="/rules" className="font-semibold text-maroon underline">Rules</Link>
-                {' · '}
-                <Link href="/privacy" className="font-semibold text-maroon underline">Privacy</Link>
-            </footer>
         </main>
     )
 }

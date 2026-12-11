@@ -3,6 +3,7 @@
 import type { Metadata, Viewport } from 'next'
 import type { CSSProperties, ReactNode } from 'react'
 
+import { SiteFooter } from '@/components/SiteFooter'
 import { brand, colours, themeVariables } from '@/theme/tokens'
 
 import './globals.css'
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
         <html lang="en-IE" style={themeVariables as CSSProperties} suppressHydrationWarning>
             <body className="min-h-dvh antialiased" suppressHydrationWarning>
                 {children}
+                <SiteFooter />
             </body>
         </html>
     )
