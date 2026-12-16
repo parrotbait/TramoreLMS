@@ -73,14 +73,6 @@ export default async function PlayerLayout({ children }: { readonly children: Re
                         </div>
                     )}
                 <footer className="mx-auto max-w-md space-y-3 pt-4 text-xs text-muted">
-                    {canEnterAnother
-                        ? (
-                            <p>
-                                Want to enter another player on this email?{' '}
-                                <Link href="/enter" className="font-semibold text-maroon underline">Enter another player</Link>
-                            </p>
-                        )
-                        : null}
                     <div className="flex items-center justify-between gap-2">
                         <span className="truncate">Signed in as {page.session.email}</span>
                         <form action={signOutAction}>
@@ -89,6 +81,14 @@ export default async function PlayerLayout({ children }: { readonly children: Re
                             </SubmitButton>
                         </form>
                     </div>
+                    {canEnterAnother
+                        ? (
+                            <p>
+                                Want to sign up another player on this email?{' '}
+                                <Link href="/enter" className="font-semibold text-maroon underline">Sign up</Link>
+                            </p>
+                        )
+                        : null}
                 </footer>
             </main>
         </>
