@@ -5,11 +5,14 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { people } from '@/db/schema'
+import { toGameState } from '@/db/game-state'
+import { loadCompetitionRows } from '@/db/load'
+import { entries, payments, people, sessions } from '@/db/schema'
 
 import { createTestDatabase } from '../../__tests__/support/database'
 import type { TestDatabase } from '../../__tests__/support/database'
-import { changePersonEmail } from '../people'
+import { seedCompetition } from '../../__tests__/support/payments'
+import { changePersonEmail, removePersonFromGame } from '../people'
 
 let database: TestDatabase
 
@@ -78,5 +81,64 @@ describe('changePersonEmail', () => {
         expect(await changePersonEmail(database.db, '00000000-0000-4000-8000-000000000000', 'a@b.ie')).toEqual({
             kind: 'noPerson',
         })
+    })
+})
+
+describe('removePersonFromGame', () => {
+    async function paidEntry(competitionId: string, personId: string, name: string) {
+        return database.db.transaction(async (tx) => {
+            const [entry] = await tx.insert(entries).values({
+                competitionId,
+                personId,
+                displayName: name,
+                displayNameKey: name.toLowerCase(),
+                status: 'active',
+            }).returning()
+            await tx.insert(payments).values({
+                entryId: entry?.id ?? '',
+                kind: 'entry',
+                method: 'stripe',
+                status: 'paid',
+                amountCents: 1000,
+                stripeSessionId: `cs_test_${name}`,
+            })
+
+            return entry?.id ?? ''
+        })
+    }
+
+    it('takes every entry they had out of the game, and leaves everyone else alone', async () => {
+        const competitionId = await seedCompetition(database.db)
+        const sean = await person('sean@gmail.com')
+        const aoife = await person('aoife@gmail.com')
+        await paidEntry(competitionId, sean, 'Sean')
+        const [held] = await database.db.insert(entries).values({
+            competitionId,
+            personId: sean,
+            displayName: 'Sean 2',
+            displayNameKey: 'sean 2',
+            status: 'pending',
+            holdExpiresAt: new Date(Date.now() + 60_000),
+        }).returning()
+        await paidEntry(competitionId, aoife, 'Aoife')
+        await database.db.insert(sessions).values({ idHash: 'h', personId: sean, expiresAt: new Date(Date.now() + 60_000) })
+
+        await removePersonFromGame(database.db, sean, new Date())
+
+        const theirs = await database.db.select().from(entries).where(eq(entries.personId, sean))
+        expect(theirs.map((entry) => {
+            return `${entry.displayName}:${entry.status}:${entry.removedAt === null ? 'kept' : 'removed'}`
+        }).sort()).toEqual(['Removed player:expired:removed', 'Removed player:withdrawn:removed'])
+        expect(theirs.find((entry) => {
+            return entry.id === held?.id
+        })?.holdExpiresAt).toBeNull()
+
+        const state = toGameState(await loadCompetitionRows(database.db, competitionId))
+        expect(state.entries).toHaveLength(1)
+
+        expect(await emailOf(sean)).toBe(`removed-${sean}@removed.invalid`)
+        expect(await emailOf(aoife)).toBe('aoife@gmail.com')
+        expect(await database.db.select().from(sessions)).toEqual([])
+        expect(await database.db.select().from(payments)).toHaveLength(2)
     })
 })

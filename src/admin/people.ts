@@ -4,11 +4,13 @@
 // person, so it changes for every entry they have. It never goes into the audit
 // log: the log says that it changed, not what it was or what it became.
 
-import { and, eq, isNull, ne } from 'drizzle-orm'
+import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 
 import { normaliseEmail } from '@/auth/rules'
 import type { Database } from '@/db/client'
-import { people } from '@/db/schema'
+import type { Executor } from '@/db/load'
+import { entries, magicLinks, people, sessions } from '@/db/schema'
+import { displayNameKey } from '@/lib/display-name'
 
 export type ChangeEmailResult =
     | { readonly kind: 'changed'; readonly email: string }
@@ -46,4 +48,37 @@ export async function changePersonEmail(db: Database, personId: string, rawEmail
 
         return { kind: 'changed', email } as const
     })
+}
+
+type EntryRow = typeof entries.$inferSelect
+
+/**
+ * A deletion request. The person's email goes, and every entry they had leaves the
+ * game for good: it is renamed “Removed player”, marked removed, and no longer counts
+ * for any result, count or standings. Their payments stay, for the accounts. They are
+ * signed out everywhere. Returns their entries as they were, for the audit log.
+ */
+export async function removePersonFromGame(tx: Executor, personId: string, now: Date): Promise<readonly EntryRow[]> {
+    const before = await tx.select().from(entries).where(eq(entries.personId, personId))
+
+    // Out of the game: an unpaid hold ends, and a paid entry is withdrawn. Neither holds a name.
+    await tx.update(entries)
+        .set({
+            displayName: 'Removed player',
+            displayNameKey: displayNameKey('Removed player'),
+            removedAt: now,
+            holdExpiresAt: null,
+            status: sql`case
+                when ${entries.status} = 'pending' then 'expired'::entry_status
+                when ${entries.status} = 'active' then 'withdrawn'::entry_status
+                else ${entries.status} end`,
+        })
+        .where(eq(entries.personId, personId))
+    await tx.update(people)
+        .set({ email: `removed-${personId}@removed.invalid`, deletedAt: now })
+        .where(eq(people.id, personId))
+    await tx.delete(sessions).where(eq(sessions.personId, personId))
+    await tx.delete(magicLinks).where(eq(magicLinks.personId, personId))
+
+    return before
 }

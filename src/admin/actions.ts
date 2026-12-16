@@ -26,11 +26,9 @@ import {
     competitions,
     entries,
     fixtures,
-    magicLinks,
     payments,
     people,
     pickOverrides,
-    sessions,
     weeks,
 } from '@/db/schema'
 import { competitionNow } from '@/demo/clock'
@@ -41,7 +39,7 @@ import { fetchFootballData } from '@/feeds/football-data'
 import { displayNameKey } from '@/lib/display-name'
 import { formatEuro } from '@/lib/format'
 import { isUuid } from '@/lib/ids'
-import { nameWithSuffix, validateEntryForm } from '@/payments/entry-rules'
+import { validateEntryForm } from '@/payments/entry-rules'
 import { notifyAdminsOfSignUp } from '@/payments/sign-up-notice'
 import { openCompetitionForEntries } from '@/payments/service'
 import { gatewayFromEnv } from '@/payments/stripe'
@@ -52,7 +50,7 @@ import { deleteEntries } from './delete-entries'
 import { refundExtraPayment } from './refund-extra'
 import type { RefundExtraResult } from './refund-extra'
 import { checkCutoffMove, isOwnEntry, parseDublinDateTime, parseEuro, parseFixtureOverride, seasonOf, withdrawalWeek } from './forms'
-import { changePersonEmail } from './people'
+import { changePersonEmail, removePersonFromGame } from './people'
 import { requireAdmin } from './guard'
 
 const MANUAL_METHODS = ['cash', 'revolut', 'other'] as const
@@ -623,28 +621,7 @@ export async function removePersonAction(entryId: string, formData: FormData) {
 
     const db = getDatabase()
     await db.transaction(async (tx) => {
-        const theirEntries = await tx.select().from(entries).where(eq(entries.personId, entry.personId))
-        for (const theirs of theirEntries) {
-            const taken = await tx.select({ key: entries.displayNameKey }).from(entries).where(and(
-                eq(entries.competitionId, theirs.competitionId),
-                inArray(entries.status, ['pending', 'active']),
-                ne(entries.id, theirs.id),
-            ))
-            const takenKeys = new Set(taken.map((row) => {
-                return row.key
-            }))
-            const name = takenKeys.has(displayNameKey('Removed player')) ? nameWithSuffix('Removed player', takenKeys) : 'Removed player'
-            await tx.update(entries)
-                .set({ displayName: name, displayNameKey: displayNameKey(name) })
-                .where(eq(entries.id, theirs.id))
-        }
-
-        await tx.update(people).set({
-            email: `removed-${entry.personId}@removed.invalid`,
-            deletedAt: new Date(),
-        }).where(eq(people.id, entry.personId))
-        await tx.delete(sessions).where(eq(sessions.personId, entry.personId))
-        await tx.delete(magicLinks).where(eq(magicLinks.personId, entry.personId))
+        const theirEntries = await removePersonFromGame(tx, entry.personId, new Date())
         await recordAudit(tx, {
             actorEmail: admin.email,
             action: 'person.remove',
@@ -659,7 +636,7 @@ export async function removePersonAction(entryId: string, formData: FormData) {
         })
     })
 
-    back(page, 'notice', 'Their details are removed. Their picks stay in the history as “Removed player”.')
+    back(page, 'notice', 'Their details are removed, and they are out of the game. Their payments stay in the accounts.')
 }
 
 /** Who and where each entry is, for the audit log. It never holds an email. */

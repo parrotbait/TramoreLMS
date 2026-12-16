@@ -58,6 +58,7 @@ const entryRow = (id: string, overrides: Partial<CompetitionRows['entries'][numb
         displayNameKey: id,
         status: 'active',
         holdExpiresAt: null,
+        removedAt: null,
         boughtBack: false,
         withdrawnFromWeek: null,
         createdAt: created,
@@ -132,6 +133,60 @@ describe('toGameState', () => {
         const standings = computeStandings(state, new Date('2026-11-22T12:00:00Z'))
         expect(standings.entries.get('ann')?.status).toBe('in')
         expect(standings.entries.get('bob')?.status).toBe('in')
+    })
+})
+
+describe('toGameState: a player removed on request', () => {
+    // Week 1: Arsenal 2–0 Chelsea. Ann picked Arsenal, Bob picked Chelsea and lost.
+    const twoPlayers: CompetitionRows = {
+        ...rows,
+        entries: [entryRow('ann'), entryRow('bob')],
+        picks: [
+            { id: 'k1', entryId: 'ann', weekId: 'w1', teamId: 't-ars', source: 'player', updatedAt: created },
+            { id: 'k2', entryId: 'bob', weekId: 'w1', teamId: 't-che', source: 'player', updatedAt: created },
+        ],
+        pickOverrides: [],
+    }
+    const later = new Date('2026-11-22T12:00:00Z')
+
+    it('is not in the game at all: no entry, no picks, no overrides', () => {
+        const removed = toGameState({
+            ...rows,
+            entries: rows.entries.map((entry) => {
+                return entry.id === 'bob' ? { ...entry, status: 'withdrawn' as const, removedAt: created } : entry
+            }),
+        })
+
+        expect(removed.entries.map((entry) => {
+            return entry.id
+        })).not.toContain('bob')
+        expect(removed.picks.some((pick) => {
+            return pick.entryId === 'bob'
+        })).toBe(false)
+        expect(removed.pickOverrides).toEqual([])
+    })
+
+    it('changes the results as if they had never played', () => {
+        const before = computeStandings(toGameState(twoPlayers), later)
+        expect(before.entries.size).toBe(2)
+
+        // Ann was the only winner, so removing Ann leaves Bob alone: and alone in a lost week,
+        // Bob goes out with nobody else in. Removing Bob instead leaves Ann as the only player.
+        const withoutBob = computeStandings(toGameState({
+            ...twoPlayers,
+            entries: [entryRow('ann'), entryRow('bob', { status: 'withdrawn', removedAt: created })],
+        }), later)
+
+        expect(withoutBob.entries.size).toBe(1)
+        expect(withoutBob.entries.has('bob')).toBe(false)
+    })
+
+    it('stays out even if the entry was still marked active', () => {
+        const state = toGameState({ ...twoPlayers, entries: [entryRow('ann'), entryRow('bob', { removedAt: created })] })
+
+        expect(state.entries.map((entry) => {
+            return entry.id
+        })).toEqual(['ann'])
     })
 })
 

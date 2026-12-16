@@ -3,7 +3,8 @@
 // Converts database rows into the rules engine's GameState. Pure, so it is
 // tested without a database. Only paid entries are in the game: active ones,
 // and withdrawn ones for the weeks before they withdrew. Pending and expired
-// (unpaid) entries are left out (Decision 18).
+// (unpaid) entries are left out (Decision 18). So is anyone whose details were
+// removed on request: they don't count for any result.
 
 import type {
     Entry,
@@ -77,7 +78,8 @@ export function toGameState(rows: CompetitionRows): GameState {
 
     const entries: Entry[] = rows.entries
         .filter((entry) => {
-            return entry.status === 'active' || entry.status === 'withdrawn'
+            // A player removed on request is gone altogether, as if they had never played.
+            return (entry.status === 'active' || entry.status === 'withdrawn') && entry.removedAt === null
         })
         .map((entry) => {
             const withdrawnFromWeek = withdrawnFrom(entry)

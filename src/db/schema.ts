@@ -225,6 +225,11 @@ export const entries = pgTable('entry', {
     holdExpiresAt: at('hold_expires_at'),
     boughtBack: boolean('bought_back').notNull().default(false),
     withdrawnFromWeek: integer('withdrawn_from_week'),
+    /**
+     * Set when the player's details are removed on request. The entry is then out of the game
+     * altogether: no results, no counts, no standings. The payments stay, for the accounts.
+     */
+    removedAt: at('removed_at'),
     createdAt: createdAt(),
 }, (table) => {
     return [

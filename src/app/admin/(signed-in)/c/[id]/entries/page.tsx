@@ -236,6 +236,10 @@ function ExtraPayments({ payments }: { readonly payments: readonly PaymentRow[] 
 }
 
 function statusOf(entry: AdminCompetition['rows']['entries'][number], data: AdminCompetition): string {
+    if (entry.removedAt !== null) {
+        return 'Removed on request. Out of the game.'
+    }
+
     switch (entry.status) {
         case 'pending':
             return entry.holdExpiresAt === null ? 'Waiting for payment' : `Waiting for payment, name held until ${formatDublin(entry.holdExpiresAt)}`
