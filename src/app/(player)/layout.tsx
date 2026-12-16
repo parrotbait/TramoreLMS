@@ -3,6 +3,7 @@
 // The player area: Pick, Picks and Standings. Signed-in players only
 // (Decision 19). Unpaid people see the payment screen, not the game.
 
+import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 import { signOutAction } from '@/auth/actions'
@@ -11,7 +12,9 @@ import { PaymentNag, UnpaidReminder } from '@/components/PaymentNag'
 import { ResultReveal } from '@/components/ResultReveal'
 import { SiteHeader } from '@/components/SiteHeader'
 import { SubmitButton } from '@/components/SubmitButton'
+import { getDatabase } from '@/db/client'
 import { payAction } from '@/payments/actions'
+import { openCompetitionForEntries } from '@/payments/service'
 import { selectEntryAction } from '@/player/actions'
 import { loadPlayerPage } from '@/player/load'
 import { settledResultOf } from '@/view-models/pick-screen-extras'
@@ -26,6 +29,10 @@ const LINKS = [
 
 export default async function PlayerLayout({ children }: { readonly children: ReactNode }) {
     const page = await loadPlayerPage()
+    // One email can hold several players. The home page sends signed-in people here, so link to the entry form.
+    const canEnterAnother = page.kind === 'ready'
+        && !page.isDemo
+        && await openCompetitionForEntries(getDatabase(), new Date()) !== null
 
     return (
         <>
@@ -66,6 +73,14 @@ export default async function PlayerLayout({ children }: { readonly children: Re
                         </div>
                     )}
                 <footer className="mx-auto max-w-md space-y-3 pt-4 text-xs text-muted">
+                    {canEnterAnother
+                        ? (
+                            <p>
+                                Want to enter another player on this email?{' '}
+                                <Link href="/enter" className="font-semibold text-maroon underline">Enter another player</Link>
+                            </p>
+                        )
+                        : null}
                     <div className="flex items-center justify-between gap-2">
                         <span className="truncate">Signed in as {page.session.email}</span>
                         <form action={signOutAction}>

@@ -22,16 +22,17 @@ interface EntryFormProps {
     readonly pendingLabel: string
     /** Wording for a problem, where the usual text does not fit. The demo uses this. */
     readonly problemText?: Partial<Record<Problem, string>>
+    /** The email to start with. A signed-in player entering another player uses their own. */
+    readonly defaultEmail?: string
 }
 
-const INITIAL: EntryFormState = {
-    values: { displayName: '', email: '' },
-    errors: {},
-    problem: null,
-}
-
-export function EntryForm({ action, submitLabel, pendingLabel, problemText = {} }: EntryFormProps) {
-    const [state, formAction] = useActionState(action, INITIAL)
+export function EntryForm({ action, submitLabel, pendingLabel, problemText = {}, defaultEmail = '' }: EntryFormProps) {
+    const initial: EntryFormState = {
+        values: { displayName: '', email: defaultEmail },
+        errors: {},
+        problem: null,
+    }
+    const [state, formAction] = useActionState(action, initial)
     const nameError = state.errors.displayName === undefined ? null : entryFieldMessage(state.errors.displayName)
     const emailError = state.errors.email === undefined ? null : entryFieldMessage(state.errors.email)
 

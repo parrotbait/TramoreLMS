@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 
+import { currentSession } from '@/auth/session'
 import { AuthCard } from '@/components/AuthCard'
 import { EntryForm } from '@/components/EntryForm'
 import { getDatabase } from '@/db/client'
@@ -26,13 +27,31 @@ export default async function EnterPage() {
     }
 
     const fee = formatEuro(competition.entryFeeCents)
+    // A signed-in player can enter another player, for example their child, on the same email.
+    const session = await currentSession()
 
     return (
         <AuthCard title={`Enter ${competition.name}`}>
-            <p className="text-sm text-muted">
-                Entry is {fee}. You pay by card on the next page. There is no password. We email you a link to sign in.
-            </p>
-            <EntryForm action={startEntryAction} submitLabel={`Continue to pay ${fee}`} pendingLabel="Opening payment…" />
+            {session === null
+                ? (
+                    <p className="text-sm text-muted">
+                        Entry is {fee}. You pay by card on the next page.
+                        There is no password. We email you a link to sign in.
+                    </p>
+                )
+                : (
+                    <p className="text-sm text-muted">
+                        Entry is {fee}. You pay by card on the next page.
+                        Type the new player’s name. They can use your email.
+                        Then you can switch between players on the Pick page.
+                    </p>
+                )}
+            <EntryForm
+                action={startEntryAction}
+                submitLabel={`Continue to pay ${fee}`}
+                pendingLabel="Opening payment…"
+                defaultEmail={session?.email ?? ''}
+            />
             <p className="text-xs text-muted">
                 By entering you agree to the <Link href="/rules" className="underline">rules</Link> and the{' '}
                 <Link href="/privacy" className="underline">privacy notice</Link>.
