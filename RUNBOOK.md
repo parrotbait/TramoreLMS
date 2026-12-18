@@ -12,7 +12,7 @@ Last checked: 2026-11-17.
 |---|---|---|
 | Vercel (Hobby) | Hosts the site at `https://tramorelastmanstanding.ie`. Deploys each push to `main`. Runs a daily cron that only calls the tick if cron-job.org has missed it. It does not back up data. | Move to the club (section 9) |
 | Neon Postgres | The database, `last-man-standing-db`, London region. Connected to the Vercel project for Production only. | Move to the club |
-| cron-job.org | Calls `/api/cron/tick` every 10 minutes. This is the main clock. Also calls `/api/cron/backup` every 6 hours. | Move to the club |
+| cron-job.org | Calls `/api/cron/tick` every hour. This is the main clock. Also calls `/api/cron/backup` every 6 hours. | Move to the club |
 | Vercel Blob | A private store that holds the encrypted database backups for 30 days (section 6, “Backups”). | Moves with the Vercel project |
 | Stripe | Card payments through Stripe Checkout. Sends webhooks to `/api/stripe/webhook`. | Club-owned if possible |
 | football-data.org | Fixtures and results. This is the primary feed. | Move to the club |
@@ -79,7 +79,7 @@ The dashboard shows how many players have picked and whether each week has settl
 
 ## 4. Alerts
 
-The tick and the payment code write alerts to Admin → Alerts. The next tick emails every address in `ADMIN_EMAILS` about new alerts, so you hear within about 10 minutes. Each alert is emailed once. Resolve each alert with a short note once you've dealt with it.
+The tick and the payment code write alerts to Admin → Alerts. The next tick emails every address in `ADMIN_EMAILS` about new alerts, so you hear within about an hour. Each alert is emailed once. Resolve each alert with a short note once you've dealt with it.
 
 | Alert | What it means | What to do |
 |---|---|---|
@@ -250,6 +250,8 @@ Anything that happened after the last backup is lost, up to 6 hours. Stripe keep
 
 **Practise a restore once** before the season starts, into a free scratch Neon database. A restore you have never tried is a guess. Also check that the Vercel dashboard really lets you download a file from the private store.
 
+Last practised on 18 December 2026, into a local Postgres database (`createdb lms_restore_test`, then steps 3 and 4 with `postgres://localhost:5432/lms_restore_test`). It found a bug: a pick by a player who later left the game stopped the restore. That is fixed. Drop the scratch database afterwards (`dropdb lms_restore_test`), because it holds real emails.
+
 **A full copy by hand.** `scripts/backup-database.sh <source-url> backup.dump <scratch-server-admin-url>` makes a complete `pg_dump` file and checks that it restores. Use it before a risky change, for example a migration. It needs `pg_dump` installed.
 
 **Privacy.** Backups hold emails. The privacy page promises that emails are deleted 90 days after a competition ends. Backups are deleted after 30 days, so an email can survive up to 30 days longer in an old backup. If you keep this, say so on the privacy page.
@@ -262,7 +264,7 @@ Anything that happened after the last backup is lost, up to 6 hours. Stripe keep
 |---|---|
 | Weeks don't lock, or reminders don't go | cron-job.org → the job history. It must return HTTP 200. A 401 means `CRON_SECRET` doesn't match. The daily Vercel cron at 06:00 UTC is only a backup. Visiting `/pick` also locks the week at the cut-off. |
 | No emails arrive | Check that `EMAIL_TRANSPORT=gmail` is set. Check the app password, which stops working if the Google password changes. Gmail allows about 500 emails a day. Players should check their spam folder. Vercel → Logs shows “Reminder email failed”. |
-| A player paid but isn't in | Stripe → Developers → Webhooks → the endpoint → failed events. Resend them. The tick also checks pending payments every 10 minutes. |
+| A player paid but isn't in | Stripe → Developers → Webhooks → the endpoint → failed events. Resend them. The tick also checks pending payments every hour. |
 | Results don't come in | Check that `FOOTBALL_DATA_TOKEN` is set and valid. The tick JSON shows `feed: { error: … }` when it fails. Use fixture overrides until the feed is back. |
 | The admin home page says backups need attention | “Not set up”: connect the Blob store (section 6, “Backups”, step 3). “No backup yet” or “late”: open the backup job on cron-job.org and read its last response. `"ok": false` says why. A 401 means `CRON_SECRET` doesn't match. A message about the key means `BACKUP_PUBLIC_KEY` is missing or isn't a valid public key. |
 | The site shows “Something went wrong” | Vercel → Logs for the error. Check that Neon is up and `POSTGRES_URL` is set. |
@@ -309,7 +311,7 @@ Do this once, on the live site, before you share the link. Tick each line.
 - [ ] Stripe is in live mode. The webhook endpoint is the address Vercel serves directly, with no redirect (today `https://www.tramorelastmanstanding.ie/api/stripe/webhook`). Stripe does not follow redirects: a 301, 307 or 308 counts as a failure, with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired` and `checkout.session.async_payment_failed`.
 - [ ] All migrations are applied to Neon (section 6).
 - [ ] The admin home page says “✓ Last backup … ago”, the backup job is on cron-job.org every 6 hours, and you have restored one into a scratch database at least once (section 6, “Backups”).
-- [ ] cron-job.org calls `/api/cron/tick` every 10 minutes with the `Authorization: Bearer <CRON_SECRET>` header. The last run returned 200.
+- [ ] cron-job.org calls `/api/cron/tick` every hour with the `Authorization: Bearer <CRON_SECRET>` header. The last run returned 200.
 
 ### The competition
 

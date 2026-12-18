@@ -100,6 +100,12 @@ export async function restoreSnapshot(
             }
         }
 
+        // The pick trigger stops the app picking for an entry that isn't active. A backup holds
+        // old picks by players who later left, for example someone removed on request. Those
+        // picks were valid when made, so the trigger is off while they go back in. This runs in
+        // the transaction: if the restore fails, the trigger is back on as if nothing happened.
+        await tx.execute(sql`alter table "pick" disable trigger "pick_requires_active_entry"`)
+
         const restored = {} as Record<BackupTable, number>
         for (const table of BACKUP_TABLES) {
             const rows = snapshot.tables[table] ?? []
@@ -113,6 +119,8 @@ export async function restoreSnapshot(
                 select * from json_populate_recordset(null::${sql.identifier(table)}, ${JSON.stringify(rows)}::json)
             `)
         }
+
+        await tx.execute(sql`alter table "pick" enable trigger "pick_requires_active_entry"`)
 
         // The audit log numbers its own rows. Move the counter past the restored ones.
         await tx.execute(sql`

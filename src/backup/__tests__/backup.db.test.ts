@@ -224,6 +224,38 @@ describe('a whole backup, restored into a fresh database', () => {
         })))
     })
 
+    it('restores picks made by a player who is no longer active, for example one removed on request', async () => {
+        await seedBusySeason()
+        // Aoife picked, then left the game. Her old pick stays in the history.
+        await source.db.update(entries).set({ status: 'withdrawn' }).where(eq(entries.displayName, 'Aoife'))
+        const snapshot = await exportSnapshot(source.db, NOW)
+
+        const restored = await restoreSnapshot(target.db, snapshot)
+
+        expect(restored.pick).toBe(1)
+        const original = await source.db.select().from(picks)
+        expect(normalised(await target.db.select().from(picks))).toEqual(normalised(original))
+    })
+
+    it('still refuses a new pick for a player who is not active, after a restore', async () => {
+        await seedBusySeason()
+        await source.db.update(entries).set({ status: 'withdrawn' }).where(eq(entries.displayName, 'Aoife'))
+        await restoreSnapshot(target.db, await exportSnapshot(source.db, NOW))
+        const [aoife] = await target.db.select().from(entries).where(eq(entries.displayName, 'Aoife'))
+        const [weekTwo] = await target.db.select().from(weeks).where(eq(weeks.number, 2))
+        const [team] = await target.db.select().from(teams)
+
+        const outcome = await target.db.insert(picks)
+            .values({ entryId: aoife?.id ?? '', weekId: weekTwo?.id ?? '', teamId: team?.id ?? '', source: 'player' })
+            .then(() => {
+                return 'inserted'
+            }, (error: unknown) => {
+                return error instanceof Error ? String(error.cause) : String(error)
+            })
+
+        expect(outcome).toMatch(/not active, so it cannot pick/)
+    })
+
     it('restores an empty backup into an empty database', async () => {
         const snapshot = await exportSnapshot(source.db, NOW)
 
