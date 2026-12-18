@@ -15,8 +15,8 @@ import { afterWeek, beforeCutoff, buildState } from '@/engine/testing/builder'
 import type { ViewContext } from '@/view-models/context'
 
 import { loadImageAssets } from '../assets'
-import { IMAGE_WIDTH, picksImage, statusImage } from '../images'
-import { picksImageModel, statusImageModel } from '../models'
+import { IMAGE_WIDTH, fixturesImage, picksImage, statusImage } from '../images'
+import { fixturesImageModel, picksImageModel, statusImageModel } from '../models'
 
 const settings = {
     competitionName: 'Last Man Standing 2026/27',
@@ -111,6 +111,56 @@ describe('WhatsApp images', () => {
 
         expect(png.subarray(0, 8)).toEqual(PNG_SIGNATURE)
         save('picks-early.png', png)
+    })
+
+    it('renders a full matchday of games with every crest, as a 1080-wide PNG', async () => {
+        // Matchday 16 of 2026/27: 10 games, every club’s real name and crest.
+        const matchday = buildState({
+            weeks: [{
+                fixtures: [
+                    ['Brentford', 'Newcastle United'],
+                    ['Bournemouth', 'Coventry City'],
+                    ['Leeds United', 'Fulham'],
+                    ['Manchester City', 'Hull City'],
+                    ['Liverpool', 'Tottenham Hotspur'],
+                    ['Brighton & Hove Albion', 'Ipswich Town'],
+                    ['Nottingham Forest', 'Everton'],
+                    ['Sunderland', 'Crystal Palace'],
+                    ['Arsenal', 'Manchester United'],
+                    ['Chelsea', 'Aston Villa'],
+                ],
+            }],
+            entries: [],
+        })
+        const matchdayContext: ViewContext = {
+            ...context,
+            state: matchday,
+            now: beforeCutoff(1),
+            standings: computeStandings(matchday, beforeCutoff(1)),
+            crestOf: (teamId) => {
+                return `/crests/${teamId.toLowerCase().replaceAll('&', 'and').replaceAll(/\s+/g, '-')}.png`
+            },
+        }
+        const model = fixturesImageModel(matchdayContext, settings, 1)
+        const crestPaths = model.days.flatMap((day) => {
+            return day.games.flatMap((game) => {
+                return [game.home.crestUrl, game.away.crestUrl].flatMap((path) => {
+                    return path === null ? [] : [path]
+                })
+            })
+        })
+        const assets = await loadImageAssets(crestPaths)
+        expect(crestPaths).toHaveLength(20)
+        for (const path of crestPaths) {
+            expect(assets.crestOf(path), path).toMatch(/^data:image\/png;base64,/)
+        }
+
+        const image = fixturesImage(model, assets)
+        const png = await render(image)
+
+        expect(png.subarray(0, 8)).toEqual(PNG_SIGNATURE)
+        expect(pngSize(png)).toEqual({ width: 1080, height: image.height })
+        save('fixtures.png', png)
     })
 })
 

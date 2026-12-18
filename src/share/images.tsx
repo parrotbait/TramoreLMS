@@ -10,7 +10,7 @@ import type { ReactElement } from 'react'
 
 import { brand, colours } from '@/theme/tokens'
 
-import type { PicksImageModel, StatusImageModel } from './models'
+import type { FixturesImageModel, PicksImageModel, StatusImageModel } from './models'
 
 export const IMAGE_WIDTH = 1080
 const PADDING = 56
@@ -124,6 +124,123 @@ export function picksImage(model: PicksImageModel, assets: ImageAssets): Sized {
             </Frame>
         ),
     }
+}
+
+const FIXTURE_ROW_HEIGHT = 84
+const FIXTURE_DAY_HEIGHT = 76
+const FIXTURE_CREST = 56
+const FIXTURE_MIDDLE_WIDTH = 140
+const FIXTURE_GAP = 20
+/** What is left for each team name once the crests, the middle box and the gaps are placed. */
+const FIXTURE_NAME_WIDTH = (IMAGE_WIDTH - PADDING * 2 - FIXTURE_MIDDLE_WIDTH - FIXTURE_CREST * 2 - FIXTURE_GAP * 4) / 2
+
+export function fixturesImage(model: FixturesImageModel, assets: ImageAssets): Sized {
+    const games = model.days.reduce((sum, day) => {
+        return sum + day.games.length
+    }, 0)
+    const listHeight = model.days.length * FIXTURE_DAY_HEIGHT + games * FIXTURE_ROW_HEIGHT
+    const height = HEADER_HEIGHT + 120 + listHeight + FOOTER_HEIGHT + PADDING
+
+    return {
+        height,
+        element: (
+            <Frame>
+                <Header title={model.title} subtitle={model.subtitle} logo={assets.logo} />
+                <div style={{ display: 'flex', flexDirection: 'column', padding: `24px ${PADDING}px 0` }}>
+                    <div style={{ display: 'flex', height: 120 }}>
+                        <Headline text={model.headline} />
+                    </div>
+                    {model.days.map((day) => {
+                        return (
+                            <div key={day.label} style={{ display: 'flex', flexDirection: 'column' }}>
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'flex-end',
+                                        height: FIXTURE_DAY_HEIGHT,
+                                        paddingBottom: 12,
+                                        fontSize: 34,
+                                        fontWeight: 700,
+                                        color: colours.maroon,
+                                    }}
+                                >
+                                    {day.label}
+                                </div>
+                                {day.games.map((game) => {
+                                    return (
+                                        <div
+                                            key={`${game.home.name}-${game.away.name}`}
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: FIXTURE_GAP,
+                                                height: FIXTURE_ROW_HEIGHT,
+                                                borderTop: `2px solid ${colours.line}`,
+                                            }}
+                                        >
+                                            <FixtureName name={game.home.name} align="flex-end" />
+                                            <FixtureCrest path={game.home.crestUrl} assets={assets} />
+                                            <div
+                                                style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    width: FIXTURE_MIDDLE_WIDTH,
+                                                    height: 56,
+                                                    borderRadius: 14,
+                                                    background: colours.maroon,
+                                                    color: colours.onMaroon,
+                                                    fontSize: 32,
+                                                    fontWeight: 700,
+                                                }}
+                                            >
+                                                {game.middle}
+                                            </div>
+                                            <FixtureCrest path={game.away.crestUrl} assets={assets} />
+                                            <FixtureName name={game.away.name} align="flex-start" />
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                        )
+                    })}
+                </div>
+                <Footer text={model.footer} />
+            </Frame>
+        ),
+    }
+}
+
+function FixtureName({ name, align }: { readonly name: string; readonly align: 'flex-start' | 'flex-end' }) {
+    return (
+        <div
+            style={{
+                display: 'flex',
+                justifyContent: align,
+                width: FIXTURE_NAME_WIDTH,
+                overflow: 'hidden',
+                whiteSpace: 'nowrap',
+                fontSize: 32,
+                fontWeight: 700,
+                color: colours.text,
+            }}
+        >
+            {name}
+        </div>
+    )
+}
+
+function FixtureCrest({ path, assets }: { readonly path: string | null; readonly assets: ImageAssets }) {
+    const src = path === null ? null : assets.crestOf(path)
+    if (src === null) {
+        return <div style={{ display: 'flex', width: FIXTURE_CREST, height: FIXTURE_CREST }} />
+    }
+
+    return (
+        // Satori only understands a plain img. next/image can't render here.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} width={FIXTURE_CREST} height={FIXTURE_CREST} style={{ objectFit: 'contain' }} />
+    )
 }
 
 function Frame({ children }: { readonly children: ReactElement | readonly ReactElement[] }) {

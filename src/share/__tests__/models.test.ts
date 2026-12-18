@@ -7,7 +7,7 @@ import type { GameState } from '@/engine'
 import { afterWeek, beforeCutoff, buildState } from '@/engine/testing/builder'
 import type { ViewContext } from '@/view-models/context'
 
-import { picksImageModel, reminderText, statusImageModel } from '../models'
+import { fixturesImageModel, picksImageModel, reminderText, shortTeamName, statusImageModel } from '../models'
 import type { ShareSettings } from '../models'
 
 const settings: ShareSettings = {
@@ -138,5 +138,46 @@ describe('picksImageModel', () => {
         })).toEqual([['Arsenal', 2], ['Chelsea', 1], ['Everton', 1]])
         expect(model.total).toBe(4)
         expect(JSON.stringify(model)).not.toContain('Aoife')
+    })
+})
+
+describe('fixturesImageModel', () => {
+    it('groups the week’s games by Irish day, in kick-off order, with the cut-off', () => {
+        const model = fixturesImageModel(contextOf(state, beforeCutoff(2)), settings, 2)
+
+        expect(model.subtitle).toBe('Week 2 games · PL Matchday 13')
+        expect(model.headline).toMatch(/^Pick by \w{3} \d{1,2} \w{3}, \d{2}:\d{2}$/)
+        expect(model.days).toHaveLength(1)
+        expect(model.days[0]?.label).toMatch(/^\w{3} \d{1,2} \w{3}$/)
+        expect(model.days[0]?.games.map((game) => {
+            return [game.home.name, game.away.name]
+        })).toEqual([['Arsenal', 'Everton'], ['Chelsea', 'Fulham']])
+        expect(model.days[0]?.games[0]?.middle).toMatch(/^\d{2}:\d{2}$/)
+    })
+
+    it('shows the score instead of the time once a game is played', () => {
+        const model = fixturesImageModel(contextOf(state, afterWeek(1)), settings, 1)
+
+        expect(model.days[0]?.games.map((game) => {
+            return game.middle
+        })).toEqual(['2–0', '1–1'])
+    })
+})
+
+describe('shortTeamName', () => {
+    it('uses the short names people say, so a row fits', () => {
+        expect(shortTeamName('Brighton & Hove Albion')).toBe('Brighton')
+        expect(shortTeamName('Manchester City')).toBe('Man City')
+        expect(shortTeamName('Manchester United')).toBe('Man Utd')
+        expect(shortTeamName('Tottenham Hotspur')).toBe('Spurs')
+        expect(shortTeamName('Nottingham Forest')).toBe('Nott’m Forest')
+        expect(shortTeamName('Wolverhampton Wanderers')).toBe('Wolves')
+        expect(shortTeamName('Newcastle United')).toBe('Newcastle')
+        expect(shortTeamName('Hull City')).toBe('Hull')
+    })
+
+    it('keeps any other name as it is', () => {
+        expect(shortTeamName('Arsenal')).toBe('Arsenal')
+        expect(shortTeamName('Crystal Palace')).toBe('Crystal Palace')
     })
 })

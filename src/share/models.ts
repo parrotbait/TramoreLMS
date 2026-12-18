@@ -7,7 +7,7 @@
 //   Picks-revealed image players per team, no names
 
 import { isBuybackWindowOpen, isEligibleForWeek, splitPrize } from '@/engine'
-import { formatDublin, formatEuro } from '@/lib/format'
+import { dublinDayKey, formatDublin, formatDublinDay, formatDublinTime, formatEuro } from '@/lib/format'
 import { fixtureScoreLabel, fixturesOf, teamNameOf } from '@/view-models/context'
 import type { ViewContext } from '@/view-models/context'
 
@@ -226,6 +226,95 @@ export function picksImageModel(context: ViewContext, settings: ShareSettings, w
             return sum + team.count
         }, 0),
     }
+}
+
+export interface FixtureSide {
+    readonly name: string
+    readonly crestUrl: string | null
+}
+
+export interface FixtureRow {
+    readonly home: FixtureSide
+    readonly away: FixtureSide
+    /** The Irish kick-off time, or the score or “Moved” once there is one. */
+    readonly middle: string
+}
+
+export interface FixtureDay {
+    /** For example “Sat 19 Dec”. */
+    readonly label: string
+    readonly games: readonly FixtureRow[]
+}
+
+export interface FixturesImageModel {
+    readonly title: string
+    readonly subtitle: string
+    readonly headline: string
+    readonly days: readonly FixtureDay[]
+    readonly footer: string
+}
+
+/** The week’s games for the WhatsApp group, by Irish day, with crests. */
+export function fixturesImageModel(
+    context: ViewContext,
+    settings: ShareSettings,
+    weekNumber: number,
+): FixturesImageModel {
+    const week = context.state.weeks.find((candidate) => {
+        return candidate.number === weekNumber
+    })
+    const sideOf = (teamId: string): FixtureSide => {
+        return { name: shortTeamName(teamNameOf(context, teamId)), crestUrl: context.crestOf(teamId) }
+    }
+
+    const days: { label: string; key: string; games: FixtureRow[] }[] = []
+    for (const fixture of fixturesOf(context, weekNumber)) {
+        const key = dublinDayKey(fixture.kickoffAt)
+        let day = days.at(-1)
+        if (day?.key !== key) {
+            day = { label: formatDublinDay(fixture.kickoffAt), key, games: [] }
+            days.push(day)
+        }
+
+        day.games.push({
+            home: sideOf(fixture.homeTeamId),
+            away: sideOf(fixture.awayTeamId),
+            middle: fixtureScoreLabel(fixture) ?? formatDublinTime(fixture.kickoffAt),
+        })
+    }
+
+    return {
+        title: settings.competitionName,
+        subtitle: `Week ${weekNumber} games · PL Matchday ${context.plMatchdayOf(weekNumber)}`,
+        headline: week?.cutoffAt === null || week === undefined ? 'Cut-off to be confirmed' : `Pick by ${formatDublin(week.cutoffAt)}`,
+        days: days.map(({ label, games }) => {
+            return { label, games }
+        }),
+        footer: `Pick at ${settings.siteUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}/pick`,
+    }
+}
+
+/** The names people say, so a fixture row fits. Any club not listed keeps its name. */
+const SHORT_TEAM_NAMES: Readonly<Record<string, string>> = {
+    'Brighton & Hove Albion': 'Brighton',
+    'Brighton and Hove Albion': 'Brighton',
+    'Coventry City': 'Coventry',
+    'Hull City': 'Hull',
+    'Ipswich Town': 'Ipswich',
+    'Leeds United': 'Leeds',
+    'Leicester City': 'Leicester',
+    'Manchester City': 'Man City',
+    'Manchester United': 'Man Utd',
+    'Newcastle United': 'Newcastle',
+    'Nottingham Forest': 'Nott’m Forest',
+    'Sheffield United': 'Sheffield Utd',
+    'Tottenham Hotspur': 'Spurs',
+    'West Ham United': 'West Ham',
+    'Wolverhampton Wanderers': 'Wolves',
+}
+
+export function shortTeamName(fullName: string): string {
+    return SHORT_TEAM_NAMES[fullName] ?? fullName
 }
 
 function winnerLine(context: ViewContext, settings: ShareSettings): string | null {

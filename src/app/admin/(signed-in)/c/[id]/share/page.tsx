@@ -41,6 +41,8 @@ export default async function SharePage({ params, searchParams }: SharePageProps
             <Card title={`Week ${reminderWeek} is open`}>
                 <p className="text-sm text-muted">The games and the cut-off. Post it when the week opens.</p>
                 <CopyText text={weekStartText(data.context, settings, reminderWeek)} label="Copy message" />
+                <SharePreview src={`${base}/fixtures.png?week=${reminderWeek}`} alt={`Week ${reminderWeek} games`} />
+                <ImageActions src={`${base}/fixtures.png?week=${reminderWeek}`} fileName={`${stamp}-week-${reminderWeek}-games.png`} />
             </Card>
 
             <Card title={`Reminder for Week ${reminderWeek}`}>
