@@ -13,7 +13,7 @@ Status: plan agreed on 2026-10-31. Built by 2026-11-04. Day-to-day running and t
 | 1 | Payment | Stripe Checkout. The admin can also record cash and Revolut payments by hand. Use a club-owned Stripe account if possible. |
 | 2 | Identity | Magic-link sign-in by email. No passwords. One email can hold several entries. |
 | 3 | Feed | football-data.org is the primary feed (existing key). The FPL API is a cross-check. A game week is a Premier League matchday. |
-| 4 | Start | Competition Week 1 is set in the admin area as a PL matchday. The setting locks at the Week 1 cut-off. Entries close at the Week 1 cut-off. |
+| 4 | Start | Competition Week 1 is set in the admin area as a PL matchday. The setting locks at the Week 1 cut-off. Entries close 1 hour before the Week 1 cut-off, so a late payer can still pick (changed 2026-12-18, it used to be at the cut-off). |
 | 4b | Buy-back team | A player who buys back keeps their Week 1 team as used. |
 | 5 | Draws | A draw is out. |
 | 6 | End conditions | One survivor wins immediately. If everyone still in goes out in the same week, they all stay in. Their teams from that week stay used. At matchday 38 the survivors share the prize. |

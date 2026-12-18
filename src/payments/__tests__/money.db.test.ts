@@ -197,13 +197,23 @@ describe('starting an entry', () => {
         expect(gateway.requests).toEqual([])
     })
 
-    it('still takes entries a minute before the Week 1 cut-off', async () => {
-        const cutoff = new Date(NOW.getTime() + MINUTE_MS)
+    it('still takes entries a minute before entries close, an hour before the Week 1 cut-off', async () => {
+        const cutoff = new Date(NOW.getTime() + HOUR_MS + MINUTE_MS)
         const { environment } = await rig({ weekOneCutoff: cutoff })
 
         const result = await startEntry(environment(), { displayName: 'Aoife', email: 'aoife@example.ie' })
 
         expect(result.kind).toBe('checkout')
+    })
+
+    it('takes no entries in the last hour before the Week 1 cut-off, so a late payer can still pick', async () => {
+        const cutoff = new Date(NOW.getTime() + HOUR_MS - MINUTE_MS)
+        const { gateway, environment } = await rig({ weekOneCutoff: cutoff })
+
+        const result = await startEntry(environment(), { displayName: 'Aoife', email: 'aoife@example.ie' })
+
+        expect(result.kind).toBe('closed')
+        expect(gateway.requests).toEqual([])
     })
 
     it('rejects a name already held or taken, in any case or accent, without asking Stripe', async () => {

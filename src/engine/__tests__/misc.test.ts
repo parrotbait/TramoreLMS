@@ -3,8 +3,10 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+    ENTRY_CLOSE_BUFFER_MS,
     areEntriesOpen,
     computeCutoff,
+    entriesCloseAt,
     reconcile,
     resolveWeekFixtures,
     splitPrize,
@@ -138,13 +140,22 @@ describe('reconcile (Decision 20)', () => {
 
 describe('areEntriesOpen (Decision 4)', () => {
     const week = { number: 1, cutoffAt: cutoffOf(1) }
+    const closesAt = new Date(cutoffOf(1).getTime() - ENTRY_CLOSE_BUFFER_MS)
 
     it('is open before the Week 1 cut-off', () => {
         expect(areEntriesOpen(true, week, beforeCutoff(1))).toBe(true)
     })
 
-    it('closes at the Week 1 cut-off', () => {
+    it('closes an hour before the Week 1 cut-off, so a late payer still has time to pick', () => {
+        expect(ENTRY_CLOSE_BUFFER_MS).toBe(60 * 60 * 1000)
+        expect(areEntriesOpen(true, week, new Date(closesAt.getTime() - 1))).toBe(true)
+        expect(areEntriesOpen(true, week, closesAt)).toBe(false)
         expect(areEntriesOpen(true, week, cutoffOf(1))).toBe(false)
+    })
+
+    it('says when entries close', () => {
+        expect(entriesCloseAt(week)).toEqual(closesAt)
+        expect(entriesCloseAt({ number: 1, cutoffAt: null })).toBeNull()
     })
 
     it('stays closed when the admin has closed entries', () => {

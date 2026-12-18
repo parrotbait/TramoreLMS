@@ -128,7 +128,7 @@ Every override needs a reason. It goes in the audit log (Admin → Audit). The f
 | Delete someone's details on request | Entries → the player → Remove details. Type REMOVE and give a reason. This removes their email and takes every entry they had out of the game for good. They no longer count for any result, count or standings, and the results are worked out as if they had never played. Their payments stay in the accounts. It can’t be undone. |
 | Export payments for the treasurer | Entries → Download CSV. |
 | Show “€X raised” on the home page | Settings → tick “Show “€X raised for the club” on the home page”. The figure is paid money, less Stripe fees, less the prize. It shows only when it is above €0. |
-| Open or close entries | Settings → Open entries or Close entries. The admin home page tags the competition that is “Taking entries”. Only one competition can take entries at a time. Entries close by themselves at the Week 1 cut-off. |
+| Open or close entries | Settings → Open entries or Close entries. The admin home page tags the competition that is “Taking entries”. Only one competition can take entries at a time. Entries close by themselves 1 hour before the Week 1 cut-off. This gives a late payer time to finish paying and pick a team. |
 | Add another admin | Add their email to `ADMIN_EMAILS` in Vercel and redeploy. They sign in at `/admin/signin`. |
 
 ### Show someone how it works (the demo)

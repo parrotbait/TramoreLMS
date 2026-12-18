@@ -20,7 +20,7 @@ export type {
 
 export { isBuybackAvailable, isBuybackWindowOpen } from './buyback'
 export { computeCutoff } from './cutoff'
-export { areEntriesOpen } from './entries'
+export { ENTRY_CLOSE_BUFFER_MS, areEntriesOpen, entriesCloseAt } from './entries'
 export type { FixtureResolution, TeamResult } from './fixtures'
 export { resolveWeekFixtures } from './fixtures'
 export type { PickRejection, PickValidation } from './picks'

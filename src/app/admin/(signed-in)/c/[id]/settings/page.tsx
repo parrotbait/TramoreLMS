@@ -29,7 +29,7 @@ export default async function CompetitionSettings({ params }: SettingsProps) {
             <Card title="Entries">
                 <p className="text-sm text-muted">
                     {competition.entriesOpen
-                        ? 'Entries are open: the Enter button is on the home page until the Week 1 cut-off.'
+                        ? 'Entries are open: the Enter button is on the home page until 1 hour before the Week 1 cut-off.'
                         : competition.status === 'draft'
                             ? 'This competition is a draft. Opening entries makes it live.'
                             : 'Entries are closed.'}
