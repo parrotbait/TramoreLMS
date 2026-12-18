@@ -46,16 +46,30 @@ export function reminderText(context: ViewContext, settings: ShareSettings, week
         `No pick by the cut-off? We pick for you. Rules: ${site}/rules`,
     ]
 
-    const weekTwo = state.weeks.find((candidate) => {
-        return candidate.number === 2
-    })
-    const isBuybackTime = standings.lastSettledWeek >= 1 && weekNumber === 2 && isBuybackWindowOpen(state, context.now)
-    if (isBuybackTime) {
-        const until = weekTwo?.cutoffAt === null || weekTwo === undefined ? 'the Week 2 cut-off' : formatDublin(weekTwo.cutoffAt)
-        lines.push(`Out in Week 1? Buy back in for ${formatEuro(settings.buybackFeeCents)} until ${until}.`)
+    const buyback = buybackLine(context, settings, weekNumber)
+    if (buyback !== null) {
+        lines.push(buyback)
     }
 
     return lines.join('\n')
+}
+
+/**
+ * “Out in Week 1? Buy back in …”, while that is still possible. `null` at any other time.
+ * Shown from the end of Week 1 until the Week 2 cut-off, on messages about Week 1 or Week 2.
+ */
+export function buybackLine(context: ViewContext, settings: ShareSettings, weekNumber: number): string | null {
+    const { state, standings } = context
+    const isAboutWeekOneOrTwo = weekNumber === 1 || weekNumber === 2
+    if (!isAboutWeekOneOrTwo || standings.lastSettledWeek < 1 || !isBuybackWindowOpen(state, context.now)) {
+        return null
+    }
+
+    const weekTwo = state.weeks.find((candidate) => {
+        return candidate.number === 2
+    })
+    const until = weekTwo?.cutoffAt === null || weekTwo === undefined ? 'the Week 2 cut-off' : formatDublin(weekTwo.cutoffAt)
+    return `Out in Week 1? Buy back in for ${formatEuro(settings.buybackFeeCents)} until ${until}.`
 }
 
 export interface OutPlayer {
@@ -149,6 +163,8 @@ export function statusImageModel(context: ViewContext, settings: ShareSettings, 
 }
 
 export interface TeamCount {
+    /** `null` for a pass, when no team was available. */
+    readonly teamId: string | null
     readonly teamName: string
     readonly crestUrl: string | null
     readonly count: number
@@ -193,6 +209,7 @@ export function picksImageModel(context: ViewContext, settings: ShareSettings, w
     const teams = [...counts.entries()]
         .map(([teamId, count]) => {
             return {
+                teamId,
                 teamName: teamNameOf(context, teamId),
                 crestUrl: teamId === null ? null : context.crestOf(teamId),
                 count,

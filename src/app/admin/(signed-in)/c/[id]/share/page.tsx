@@ -1,13 +1,15 @@
 // Created by Claude driven by Eddie Long on 2026-11-04.
 //
-// Everything for the WhatsApp group: the reminder text, the status image and
-// the picks image (Decisions 11 and 16).
+// Everything for the WhatsApp group, in the order a week goes: the week-open message,
+// the reminder, the picks message and image, and the results message and standings image
+// (Decisions 11 and 16).
 
 import { CompetitionNav } from '@/components/admin/CompetitionNav'
 import { CopyText, ImageActions } from '@/components/admin/ShareActions'
 import { Card } from '@/components/admin/ui'
 import { PendingLink } from '@/components/PendingLink'
 import { loadShareData, weekParam } from '@/share/load'
+import { picksClosedText, weekResultsText, weekStartText } from '@/share/messages'
 import { reminderText } from '@/share/models'
 import { latestRevealedWeek } from '@/view-models/picks-reveal'
 
@@ -29,10 +31,17 @@ export default async function SharePage({ params, searchParams }: SharePageProps
     const settledWeek = Math.max(1, standings.lastSettledWeek)
     const base = `/admin/c/${id}/share`
     const stamp = rows.competition.name.replace(/[^\w-]+/g, '-')
+    const picksText = picksClosedText(data.context, settings, pickWeek)
+    const resultsText = weekResultsText(data.context, settings, settledWeek)
 
     return (
         <>
             <CompetitionNav competitionId={id} name={rows.competition.name} currentWeek={currentWeek} />
+
+            <Card title={`Week ${reminderWeek} is open`}>
+                <p className="text-sm text-muted">The games and the cut-off. Post it when the week opens.</p>
+                <CopyText text={weekStartText(data.context, settings, reminderWeek)} label="Copy message" />
+            </Card>
 
             <Card title={`Reminder for Week ${reminderWeek}`}>
                 <p className="text-sm text-muted">Counts only, no names. Paste it into the WhatsApp group before the cut-off.</p>
@@ -40,19 +49,25 @@ export default async function SharePage({ params, searchParams }: SharePageProps
                 <WeekLinks base={base} current={reminderWeek} highest={currentWeek ?? 1} />
             </Card>
 
+            <Card title={`Week ${pickWeek} picks`}>
+                <p className="text-sm text-muted">Players per team, no names. Shows nothing until the cut-off.</p>
+                {picksText === null
+                    ? <p className="text-sm text-muted">The message shows here after the cut-off.</p>
+                    : <CopyText text={picksText} label="Copy message" />}
+                <SharePreview src={`${base}/picks.png?week=${pickWeek}`} alt={`Week ${pickWeek} picks`} />
+                <ImageActions src={`${base}/picks.png?week=${pickWeek}`} fileName={`${stamp}-week-${pickWeek}-picks.png`} />
+                <WeekLinks base={base} current={pickWeek} highest={currentWeek ?? 1} />
+            </Card>
+
             <Card title={`Standings after Week ${settledWeek}`}>
                 {standings.lastSettledWeek === 0
                     ? <p className="text-sm text-muted">No week has finished yet. This shows the image as it will look.</p>
                     : null}
+                {resultsText === null
+                    ? <p className="text-sm text-muted">The results message shows here when every game in the week is done.</p>
+                    : <CopyText text={resultsText} label="Copy message" />}
                 <SharePreview src={`${base}/status.png?week=${settledWeek}`} alt={`Standings after Week ${settledWeek}`} />
                 <ImageActions src={`${base}/status.png?week=${settledWeek}`} fileName={`${stamp}-week-${settledWeek}-standings.png`} />
-            </Card>
-
-            <Card title={`Week ${pickWeek} picks`}>
-                <p className="text-sm text-muted">Players per team, no names. Shows nothing until the cut-off.</p>
-                <SharePreview src={`${base}/picks.png?week=${pickWeek}`} alt={`Week ${pickWeek} picks`} />
-                <ImageActions src={`${base}/picks.png?week=${pickWeek}`} fileName={`${stamp}-week-${pickWeek}-picks.png`} />
-                <WeekLinks base={base} current={pickWeek} highest={currentWeek ?? 1} />
             </Card>
         </>
     )
