@@ -428,3 +428,9 @@ Done:
 - Repository: `github.com/parrotbait/TramoreLMS`, private.
 
 - Club colours and logo. See section 3a.
+
+## 15. Future enhancements
+
+Ideas for later seasons. Not needed now.
+
+- **A clear message when one email has too many unpaid tries.** One email can start at most 3 unpaid entries in an hour (`MAX_PENDING_PER_EMAIL` in `src/payments/service.ts`). The 4th try shows the “Lots of people are entering right now” message, which is meant for a busy site. It is wrong here, and “a few minutes” is wrong too: the block lasts up to an hour. Fix: split `isFlooded` into “the site is busy” and “this email has tried too often”, and give the second its own message. For example: “You’ve started 3 entries in the last hour without paying. To finish one, sign in with this email and press Pay. Or try again in an hour.” Add a test for each case. Found on 2026-12-18. Nobody is known to have hit it.
