@@ -20,6 +20,7 @@ import type { FixtureChange } from '@/feeds/sync'
 import { auditSchedule, isScheduleCheckDue } from '@/feeds/schedule-audit'
 import { syncFixtures } from '@/feeds/sync'
 import { competitionNow } from '@/demo/clock'
+import type { FeedStanding } from '@/feeds/football-data'
 import type { FeedMatch } from '@/feeds/types'
 
 import { expireHolds } from '@/payments/service'
@@ -28,11 +29,14 @@ import { syncAlertRow, tickAlertRow } from './alert-messages'
 import type { AlertNames, AlertRow } from './alert-messages'
 import { planTick } from './plan-tick'
 import type { CompetitionStatus } from './plan-tick'
+import { saveTeamStandings, teamStandingRows } from './team-standings'
 
 /** Where the tick gets the feeds. `null` skips the sync (used on page requests). */
 export interface FeedSource {
     primary(season: number): Promise<readonly FeedMatch[]>
     secondary(teamNames: readonly string[]): Promise<readonly FeedMatch[]>
+    /** The league table, for the pick screen. Optional: without it, the table is left as it was. */
+    standings?(season: number): Promise<readonly FeedStanding[]>
 }
 
 export interface TickReport {
@@ -142,6 +146,10 @@ async function tickCompetition(
                 rows = await loadCompetitionRows(tx, competitionId)
             }
 
+            if (fetched.standings !== null) {
+                await saveTeamStandings(tx, teamStandingRows(rows.teams, fetched.primary, fetched.standings, now))
+            }
+
             // Now and then, check the whole list against the season (see schedule-audit.ts).
             if (isScheduleCheckDue(now)) {
                 const audit = auditSchedule({
@@ -243,6 +251,8 @@ type Fetched =
         readonly secondary: readonly FeedMatch[]
         /** Why the cross-check feed is missing, or `null` if it worked. */
         readonly secondaryError: string | null
+        /** The league table, or `null` if there is none this time. The saved one stays. */
+        readonly standings: readonly FeedStanding[] | null
     }
     | { readonly kind: 'skipped' }
     | { readonly kind: 'failed'; readonly error: string }
@@ -278,13 +288,19 @@ async function fetchFeeds(db: Database, competitionId: string, feeds: FeedSource
             return team.fullName
         })
         // Each feed on its own: if the cross-check is down, the main feed still counts for
-        // postponements and kick-off changes. Results need both, so they wait.
-        const [primary, secondary] = await Promise.allSettled([
+        // postponements and kick-off changes. Results need both, so they wait. The league
+        // table is only for show, so if it fails the last one stays.
+        const [primary, secondary, standings] = await Promise.allSettled([
             feeds.primary(rows.competition.season),
             feeds.secondary(teamNames),
+            feeds.standings === undefined ? Promise.resolve(null) : feeds.standings(rows.competition.season),
         ])
         if (primary.status === 'rejected') {
             return { kind: 'failed', error: messageOf(primary.reason) }
+        }
+
+        if (standings.status === 'rejected') {
+            console.warn('Could not fetch the league table:', messageOf(standings.reason))
         }
 
         return {
@@ -292,6 +308,7 @@ async function fetchFeeds(db: Database, competitionId: string, feeds: FeedSource
             primary: primary.value,
             secondary: secondary.status === 'fulfilled' ? secondary.value : [],
             secondaryError: secondary.status === 'rejected' ? `The FPL cross-check failed: ${messageOf(secondary.reason)}` : null,
+            standings: standings.status === 'fulfilled' ? standings.value : null,
         }
     } catch (error) {
         return { kind: 'failed', error: messageOf(error) }

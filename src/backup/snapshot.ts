@@ -33,8 +33,12 @@ export const BACKUP_TABLES = [
     'audit_log',
 ] as const
 
-/** Every table that is not backed up, on purpose. A test fails if a new table is in neither list. */
-export const LEFT_OUT_TABLES = ['session', 'magic_link'] as const
+/**
+ * Every table that is not backed up, on purpose. A test fails if a new table is in neither list.
+ * Sign-in tokens are left out for safety. The league table is left out because the next tick
+ * rebuilds it from football-data.org.
+ */
+export const LEFT_OUT_TABLES = ['session', 'magic_link', 'team_standing'] as const
 
 export type BackupTable = (typeof BACKUP_TABLES)[number]
 

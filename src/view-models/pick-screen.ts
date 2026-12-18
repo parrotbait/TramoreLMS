@@ -11,6 +11,7 @@ import {
     usedTeamWeeks,
 } from '@/engine'
 import type { EntryId, EntryWeek, Fixture, TeamId, Verdict } from '@/engine'
+import type { FormResult } from '@/feeds/form'
 import { dublinDayKey, formatDublin, formatDublinDay, formatDublinTime } from '@/lib/format'
 
 import { fixtureLabelOf, fixtureScoreLabel, fixturesOf, teamNameOf } from './context'
@@ -38,6 +39,10 @@ export interface TeamOption {
     readonly crestUrl: string | null
     readonly state: TeamOptionState
     readonly usedInWeek: number | null
+    /** League position, or `null` when there is no table to show. */
+    readonly position: number | null
+    /** The last few results, oldest first. Empty when there is no table to show. */
+    readonly form: readonly FormResult[]
 }
 
 /**
@@ -199,12 +204,15 @@ export function buildPickScreen(context: ViewContext, entryId: EntryId, weekNumb
     const optionFor = (teamId: TeamId): TeamOption => {
         const isUsed = used.has(teamId)
         const isAvailable = available.has(teamId) && status === 'open'
+        const table = context.standingOf?.(teamId) ?? null
         return {
             id: teamId,
             name: teamNameOf(context, teamId),
             crestUrl: context.crestOf(teamId),
             state: isUsed ? 'used' : isAvailable ? 'available' : 'unavailable',
             usedInWeek: usedIn.get(teamId) ?? null,
+            position: table?.position ?? null,
+            form: table?.form ?? [],
         }
     }
 

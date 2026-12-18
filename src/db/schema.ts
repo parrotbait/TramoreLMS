@@ -151,6 +151,26 @@ export const teams = pgTable('team', {
     ]
 })
 
+/**
+ * Each club’s league position and form, for the pick screen. Rebuilt by every tick from
+ * football-data.org, so it is not in the backups: the next tick after a restore fills it again.
+ */
+export const teamStandings = pgTable('team_standing', {
+    teamId: uuid('team_id').primaryKey().references(() => {
+        return teams.id
+    }, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    played: integer('played').notNull(),
+    points: integer('points').notNull(),
+    /** The last few results, oldest first, for example “WDLWW”. */
+    form: text('form').notNull(),
+    updatedAt: at('updated_at').notNull(),
+}, (table) => {
+    return [
+        check('team_standing_form', sql`${table.form} ~ '^[WDL]{0,5}$'`),
+    ]
+})
+
 export const weeks = pgTable('week', {
     id: uuid('id').primaryKey().defaultRandom(),
     competitionId: uuid('competition_id').notNull().references(() => {

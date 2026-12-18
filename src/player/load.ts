@@ -24,7 +24,9 @@ import { computeStandings } from '@/engine'
 import { entryGate } from '@/entries/gate'
 import type { EntryGate, MyEntry } from '@/entries/gate'
 import { entriesForPerson } from '@/entries/queries'
+import { parseForm } from '@/feeds/form'
 import { ensureLocked } from '@/jobs/tick'
+import { loadTeamStandings } from '@/jobs/team-standings'
 import { crestUrlOf } from '@/lib/crests'
 import { paymentEnvironment } from '@/payments/checkout-start'
 import { checkPendingEntryWithStripe } from '@/payments/service'
@@ -105,6 +107,12 @@ export const loadPlayerPage = cache(async (): Promise<PlayerPage> => {
     const slugs = new Map(rows.teams.map((team) => {
         return [team.id, team.slug] as const
     }))
+    // The league table the tick saves. Missing for a demo, or before the first tick has run.
+    const table = new Map((await loadTeamStandings(db, rows.teams.map((team) => {
+        return team.id
+    }))).map((row) => {
+        return [row.teamId, { position: row.position, form: parseForm(row.form) }] as const
+    }))
     const openedWeeks = rows.weeks
         .filter((week) => {
             return week.cutoffAt !== null
@@ -132,6 +140,9 @@ export const loadPlayerPage = cache(async (): Promise<PlayerPage> => {
             crestOf: (teamId) => {
                 const teamSlug = slugs.get(teamId)
                 return teamSlug === undefined ? null : crestUrlOf(teamSlug)
+            },
+            standingOf: (teamId) => {
+                return table.get(teamId) ?? null
             },
         },
         currentWeek: openedWeeks.length === 0 ? null : Math.max(...openedWeeks),

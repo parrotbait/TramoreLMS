@@ -106,3 +106,63 @@ export async function fetchFootballData(
 
     return parseFootballData(await response.json())
 }
+
+const standingsSchema = z.object({
+    standings: z.array(z.object({
+        type: z.string(),
+        table: z.array(z.object({
+            position: z.number().int(),
+            team: z.object({ name: z.string().nullable() }),
+            playedGames: z.number().int(),
+            points: z.number().int(),
+        })),
+    })),
+})
+
+export type FootballDataStandingsResponse = z.input<typeof standingsSchema>
+
+/** One club in the league table, as football-data.org has it, points deductions included. */
+export interface FeedStanding {
+    /** Our club name (Decision 8). */
+    readonly name: string
+    readonly position: number
+    readonly played: number
+    readonly points: number
+}
+
+/** Parses a /competitions/PL/standings response. Only the overall table, not home or away. */
+export function parseFootballDataStandings(body: unknown): readonly FeedStanding[] {
+    const total = standingsSchema.parse(body).standings.find((standing) => {
+        return standing.type === 'TOTAL'
+    })
+
+    return (total?.table ?? []).flatMap((row): FeedStanding[] => {
+        if (row.team.name === null) {
+            return []
+        }
+
+        return [{
+            name: canonicalTeamName(row.team.name),
+            position: row.position,
+            played: row.playedGames,
+            points: row.points,
+        }]
+    })
+}
+
+export async function fetchFootballDataStandings(
+    token: string,
+    season: number,
+    fetchImpl: typeof fetch = fetch,
+): Promise<readonly FeedStanding[]> {
+    const response = await fetchImpl(`${API_BASE}/competitions/PL/standings?season=${season}`, {
+        headers: { 'X-Auth-Token': token },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
+    })
+    if (!response.ok) {
+        throw new Error(`football-data.org returned ${response.status} ${response.statusText}`)
+    }
+
+    return parseFootballDataStandings(await response.json())
+}

@@ -15,6 +15,7 @@ import type { FixtureDay, FixtureOption, HistoryItem, PickResult, PickScreenMode
 import { selectedStyleFor } from '@/theme/club-colours'
 
 import { TeamCrest } from './TeamCrest'
+import { TeamForm } from './TeamForm'
 import { WeekBanner } from './WeekBanner'
 
 export type PickActionResult =
@@ -403,6 +404,7 @@ function TeamButton({ team, isSelected, isLocked, onChoose }: {
             {isUsed && team.usedInWeek !== null
                 ? <span className="text-xs font-normal">Used in Week {team.usedInWeek}</span>
                 : null}
+            <TeamForm position={team.position} form={team.form} />
         </button>
     )
 }

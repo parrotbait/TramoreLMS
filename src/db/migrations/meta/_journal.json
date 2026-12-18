@@ -64,6 +64,13 @@
       "when": 1796991213226,
       "tag": "0008_entry_removed",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797605532927,
+      "tag": "0009_team_standing",
+      "breakpoints": true
     }
   ]
 }

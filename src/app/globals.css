@@ -14,6 +14,9 @@
     --color-line: var(--colour-line);
     --color-ink: var(--colour-text);
     --color-muted: var(--colour-muted);
+    --color-form-win: var(--colour-form-win);
+    --color-form-draw: var(--colour-form-draw);
+    --color-form-loss: var(--colour-form-loss);
 }
 
 body {

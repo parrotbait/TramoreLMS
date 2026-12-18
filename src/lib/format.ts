@@ -65,3 +65,22 @@ export function dublinDayKey(date: Date): string {
 export function formatEuro(cents: number): string {
     return `€${(cents / 100).toFixed(2)}`
 }
+
+/** For example “1st”, “2nd”, “11th”, “22nd”. */
+export function formatOrdinal(position: number): string {
+    const lastTwo = position % 100
+    if (lastTwo >= 11 && lastTwo <= 13) {
+        return `${position}th`
+    }
+
+    switch (position % 10) {
+        case 1:
+            return `${position}st`
+        case 2:
+            return `${position}nd`
+        case 3:
+            return `${position}rd`
+        default:
+            return `${position}th`
+    }
+}

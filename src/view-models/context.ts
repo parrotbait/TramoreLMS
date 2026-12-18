@@ -4,6 +4,14 @@
 // simulator. The real pages will build one from the database.
 
 import type { EntryId, Fixture, GameState, Standings, TeamId } from '@/engine'
+import type { FormResult } from '@/feeds/form'
+
+/** A club’s place in the league and its recent results, for the pick screen. */
+export interface TeamStanding {
+    readonly position: number
+    /** Oldest first. */
+    readonly form: readonly FormResult[]
+}
 
 export interface ViewContext {
     readonly state: GameState
@@ -13,6 +21,8 @@ export interface ViewContext {
     readonly plMatchdayOf: (weekNumber: number) => number
     /** Public URL of the club crest, or `null` to show initials. */
     readonly crestOf: (teamId: TeamId) => string | null
+    /** The club’s league position and form. Left out, or `null`, when there is no table to show. */
+    readonly standingOf?: (teamId: TeamId) => TeamStanding | null
 }
 
 export function teamNameOf(context: ViewContext, teamId: TeamId | null): string {

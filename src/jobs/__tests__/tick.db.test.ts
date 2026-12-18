@@ -7,7 +7,8 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { alerts, competitions, fixtures, weeks } from '@/db/schema'
+import { alerts, competitions, fixtures, teamStandings, teams, weeks } from '@/db/schema'
+import type { FeedStanding } from '@/feeds/football-data'
 import type { FeedMatch } from '@/feeds/types'
 import { reconcileCheckout, reconcilePendingCheckouts, RECONCILE_BATCH } from '@/payments/service'
 
@@ -414,5 +415,108 @@ describe('a game that is moved to another day', () => {
         expect(await kickoffsOf(ids.slice(0, 1))).toEqual([FRIDAY.toISOString()])
         const rows = await database.db.select().from(alerts).where(eq(alerts.kind, 'kickoffBeforeCutoff'))
         expect(rows).toHaveLength(1)
+    })
+})
+
+describe('the league table for the pick screen', () => {
+    /** The season so far: Arsenal beat Chelsea, then drew with Everton. Fulham have not played. */
+    function playedFeed(): readonly FeedMatch[] {
+        type Score = readonly [number, number]
+        const played = (externalId: number, day: number, home: string, away: string, score: Score): FeedMatch => {
+            return {
+                externalId,
+                matchday: day,
+                kickoffAt: new Date(Date.UTC(2026, 9, day, 15)),
+                status: 'finished',
+                home: { name: home, crestUrl: null },
+                away: { name: away, crestUrl: null },
+                score: { home: score[0], away: score[1] },
+            }
+        }
+
+        return [played(80_001, 1, 'Arsenal', 'Chelsea', [2, 0]), played(80_002, 2, 'Everton', 'Arsenal', [1, 1])]
+    }
+
+    const table: readonly FeedStanding[] = [
+        { name: 'Arsenal', position: 1, played: 2, points: 4 },
+        { name: 'Everton', position: 2, played: 1, points: 1 },
+        { name: 'Fulham', position: 3, played: 0, points: 0 },
+        { name: 'Chelsea', position: 4, played: 1, points: 0 },
+    ]
+
+    function feedsWith(standings: () => Promise<readonly FeedStanding[]>): FeedSource {
+        return {
+            primary: async () => {
+                return playedFeed()
+            },
+            secondary: async () => {
+                return []
+            },
+            standings,
+        }
+    }
+
+    async function savedTable() {
+        const rows = await database.db
+            .select({
+                name: teams.fullName,
+                position: teamStandings.position,
+                points: teamStandings.points,
+                form: teamStandings.form,
+            })
+            .from(teamStandings)
+            .innerJoin(teams, eq(teams.id, teamStandings.teamId))
+        return rows.sort((left, right) => {
+            return left.position - right.position
+        })
+    }
+
+    it('saves each club’s position, points and form from the feeds', async () => {
+        await seedCompetition(database.db)
+
+        await runTick(database.db, ticking, feedsWith(async () => {
+            return table
+        }))
+
+        expect(await savedTable()).toEqual([
+            { name: 'Arsenal', position: 1, points: 4, form: 'WD' },
+            { name: 'Everton', position: 2, points: 1, form: 'D' },
+            { name: 'Fulham', position: 3, points: 0, form: '' },
+            { name: 'Chelsea', position: 4, points: 0, form: 'L' },
+        ])
+    })
+
+    it('updates the table on the next tick, with one row per club', async () => {
+        await seedCompetition(database.db)
+        await runTick(database.db, ticking, feedsWith(async () => {
+            return table
+        }))
+
+        const deducted = table.map((row) => {
+            return row.name === 'Arsenal' ? { ...row, position: 4, points: -6 } : row
+        })
+        await runTick(database.db, new Date(ticking.getTime() + 60 * 60 * 1000), feedsWith(async () => {
+            return deducted
+        }))
+
+        const saved = await savedTable()
+        expect(saved).toHaveLength(4)
+        expect(saved.find((row) => {
+            return row.name === 'Arsenal'
+        })).toMatchObject({ position: 4, points: -6 })
+    })
+
+    it('keeps the last good table when the standings call fails, and the tick carries on', async () => {
+        await seedCompetition(database.db)
+        await runTick(database.db, ticking, feedsWith(async () => {
+            return table
+        }))
+
+        const reports = await runTick(database.db, new Date(ticking.getTime() + 60 * 60 * 1000), feedsWith(async () => {
+            throw new Error('football-data.org returned 429 Too Many Requests')
+        }))
+
+        expect(reports[0]?.feed).toBe('synced')
+        expect(await savedTable()).toHaveLength(4)
     })
 })
