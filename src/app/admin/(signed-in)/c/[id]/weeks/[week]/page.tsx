@@ -5,11 +5,13 @@
 
 import { notFound } from 'next/navigation'
 
-import { overrideCutoffAction, overrideFixtureAction, overridePickAction } from '@/admin/actions'
+import { overrideCutoffAction, overrideFixtureAction, overridePickAction, setPickAction } from '@/admin/actions'
 import { toDublinInputValue } from '@/admin/forms'
 import { loadAdminCompetition } from '@/admin/load'
+import { adminPickChoices } from '@/admin/picks'
 import { CompetitionNav } from '@/components/admin/CompetitionNav'
 import { ActionPanel, Card, Field, ReasonField, Submit } from '@/components/admin/ui'
+import type { Team } from '@/engine'
 import { formatDublin } from '@/lib/format'
 import { fixtureScoreLabel, teamNameOf } from '@/view-models/context'
 
@@ -128,27 +130,21 @@ export default async function WeekPage({ params }: WeekProps) {
                         const pick = entryWeek.pick
                         const team = pick === undefined ? 'No pick' : teamNameOf(context, pick.teamId)
                         const source = pick === undefined || pick.source === 'player' ? '' : ' (auto)'
+                        const choices = adminPickChoices(context.state, context.now, entryId, weekNumber)
                         return (
                             <li key={entryId} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                                 <span>
                                     <strong>{context.nameOf(entryId)}</strong> · {team}{source}
                                 </span>
                                 <span className="text-muted">{outcomeLabel(entryWeek.outcome, entryWeek.reason, entryWeek.reinstated)}</span>
-                                <div className="w-full sm:w-auto">
-                                    <ActionPanel label="Override this player">
-                                        <form action={overridePickAction.bind(null, entryId, week.id)} className="space-y-2">
-                                            <label className="block space-y-1 text-sm">
-                                                <span className="font-semibold">Outcome</span>
-                                                <select name="outcome" required className="min-h-10 w-full rounded-lg border border-line px-2">
-                                                    <option value="through">Through</option>
-                                                    <option value="out">Out</option>
-                                                    <option value="clear">Clear the override</option>
-                                                </select>
-                                            </label>
-                                            <ReasonField />
-                                            <Submit pendingLabel="Saving…">Save</Submit>
-                                        </form>
-                                    </ActionPanel>
+                                <div className="w-full space-y-1 sm:w-auto">
+                                    <SetTeamPanel
+                                        entryId={entryId}
+                                        weekId={week.id}
+                                        currentTeamId={pick?.teamId ?? null}
+                                        choices={choices}
+                                    />
+                                    <SetResultPanel entryId={entryId} weekId={week.id} />
                                 </div>
                             </li>
                         )
@@ -156,6 +152,67 @@ export default async function WeekPage({ params }: WeekProps) {
                 </ul>
             </Card>
         </>
+    )
+}
+
+/** Enters the player’s team. Only teams in this week’s games that they have not used. */
+function SetTeamPanel({ entryId, weekId, currentTeamId, choices }: {
+    readonly entryId: string
+    readonly weekId: string
+    readonly currentTeamId: string | null
+    readonly choices: readonly Team[]
+}) {
+    return (
+        <ActionPanel label="Set their team">
+            {choices.length === 0
+                ? <p className="text-sm text-muted">No team can be set. The week isn’t open, or they’re out.</p>
+                : (
+                    <form action={setPickAction.bind(null, entryId, weekId)} className="space-y-2">
+                        <label className="block space-y-1 text-sm">
+                            <span className="font-semibold">Team</span>
+                            <select
+                                name="teamId"
+                                required
+                                defaultValue={currentTeamId ?? ''}
+                                className="min-h-10 w-full rounded-lg border border-line px-2"
+                            >
+                                <option value="" disabled>Choose a team</option>
+                                {choices.map((choice) => {
+                                    return <option key={choice.id} value={choice.id}>{choice.fullName}</option>
+                                })}
+                            </select>
+                            <span className="block text-xs text-muted">
+                                Only teams in this week’s games that they haven’t used. Works after the game too.
+                            </span>
+                        </label>
+                        <ReasonField />
+                        <Submit pendingLabel="Saving…">Save team</Submit>
+                    </form>
+                )}
+        </ActionPanel>
+    )
+}
+
+/** Puts the player through or out, whatever their team did (Decision 9). */
+function SetResultPanel({ entryId, weekId }: { readonly entryId: string; readonly weekId: string }) {
+    return (
+        <ActionPanel label="Set their result">
+            <form action={overridePickAction.bind(null, entryId, weekId)} className="space-y-2">
+                <label className="block space-y-1 text-sm">
+                    <span className="font-semibold">Result</span>
+                    <select name="outcome" required className="min-h-10 w-full rounded-lg border border-line px-2">
+                        <option value="through">Through</option>
+                        <option value="out">Out</option>
+                        <option value="clear">Clear the override</option>
+                    </select>
+                    <span className="block text-xs text-muted">
+                        Puts them through or out whatever their team did. Their team stays used.
+                    </span>
+                </label>
+                <ReasonField />
+                <Submit pendingLabel="Saving…">Save</Submit>
+            </form>
+        </ActionPanel>
     )
 }
 

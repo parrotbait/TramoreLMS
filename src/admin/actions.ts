@@ -51,6 +51,8 @@ import { refundExtraPayment } from './refund-extra'
 import type { RefundExtraResult } from './refund-extra'
 import { checkCutoffMove, isOwnEntry, parseDublinDateTime, parseEuro, parseFixtureOverride, seasonOf, withdrawalWeek } from './forms'
 import { changePersonEmail, removePersonFromGame } from './people'
+import { setPickForEntry } from './picks'
+import type { SetPickResult } from './picks'
 import { requireAdmin } from './guard'
 
 const MANUAL_METHODS = ['cash', 'revolut', 'other'] as const
@@ -772,6 +774,62 @@ export async function overridePickAction(entryId: string, weekId: string, formDa
     back(page, 'notice', outcome === 'clear'
         ? `“${entry.displayName}” follows their result again in Week ${week.number}.`
         : `“${entry.displayName}” is ${outcome} for Week ${week.number}.`)
+}
+
+/**
+ * Enters a player’s team for a week, for someone who joined late or sent their pick some
+ * other way. Works after the cut-off and after the game. Only a team in that week’s games
+ * that they have not used can be chosen (src/admin/picks.ts).
+ */
+export async function setPickAction(entryId: string, weekId: string, formData: FormData) {
+    const admin = await requireAdmin()
+    requireId(weekId)
+    const entry = await entryOrBack(entryId)
+    const db = getDatabase()
+    const [week] = await db.select().from(weeks).where(eq(weeks.id, weekId))
+    if (week === undefined || week.competitionId !== entry.competitionId) {
+        back('/admin', 'error', 'No such week for this entry.')
+    }
+
+    const page = `/admin/c/${entry.competitionId}/weeks/${week.number}`
+    const teamId = text(formData, 'teamId')
+    const reason = requiredReason(formData.get('reason'))
+    if (!isUuid(teamId) || reason === null) {
+        back(page, 'error', 'Choose a team, and give a reason.')
+    }
+
+    // A demo runs on its own clock. Everything else is on the real one.
+    const [competition] = await db.select().from(competitions).where(eq(competitions.id, entry.competitionId))
+    const now = competition === undefined ? new Date() : competitionNow(competition, new Date())
+    const result = await setPickForEntry(db, { entryId, weekId, teamId, now })
+    if (result.kind !== 'set') {
+        back(page, 'error', setPickProblem(result.kind, entry.displayName))
+    }
+
+    await recordAudit(db, {
+        actorEmail: admin.email,
+        action: 'pick.set',
+        targetType: 'entry',
+        targetId: entryId,
+        before: result.before === null ? null : { week: result.weekNumber, team: result.before },
+        after: { week: result.weekNumber, team: result.after },
+        reason,
+    })
+    await flagOwnEntry(db, admin.email, entry, `set their own team to ${result.after} for Week ${result.weekNumber}`)
+
+    back(page, 'notice', `“${entry.displayName}” has ${result.after} for Week ${result.weekNumber}. Their result is updated.`)
+}
+
+function setPickProblem(kind: Exclude<SetPickResult['kind'], 'set'>, name: string): string {
+    switch (kind) {
+        case 'noEntry':
+        case 'noWeek':
+            return 'That player or week no longer exists. Reload the page and try again.'
+        case 'notActive':
+            return `“${name}” hasn’t paid, so they can’t have a pick. Record their payment first.`
+        case 'notAllowed':
+            return `“${name}” can’t have that team this week. They may have used it, or it doesn’t play. Reload and choose again.`
+    }
 }
 
 /** Moves a week’s fixed cut-off (Decision 12). The time is entered as Irish time. */

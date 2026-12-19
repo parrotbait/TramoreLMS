@@ -109,7 +109,8 @@ The tick and the payment code write alerts to Admin → Alerts. The next tick em
 Every override needs a reason. It goes in the audit log (Admin → Audit). The feed never undoes an override.
 
 - **Fixture override** (Week N → fixture). This sets a score, or marks the game called off. It changes the outcome for everyone who picked either team.
-- **Pick override** (Week N → player). This sets one player's outcome for one week. Their team stays used.
+- **Pick override** (Week N → player → Set their result). This sets one player's outcome for one week. Their team stays used.
+- **Set a player's team** (Week N → player → Set their team). This enters the team for a player who joined late, or sent their pick another way. It works after the cut-off and after the game, and their result updates at once. The list only has teams in that week's games that they haven't used, so the hourly auto-pick never replaces it. It replaces an auto-pick they already have.
 - **Move cut-off** (Week N). This moves the cut-off. Use it only for a game that moved earlier. **A cut-off that has passed can't be moved later.** By then everyone's picks can be seen, and re-opening the week would let people change a pick. To help one player, use a pick override.
 
 ---
