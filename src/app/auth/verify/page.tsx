@@ -2,8 +2,9 @@
 //
 // The link in the email opens this page. The page signs the player in by
 // itself (AutoSignIn submits the form). Signing in is a form submission, not
-// the page load, because email scanners fetch links before people do and
-// would otherwise use up the single-use link.
+// the page load, so a scanner that only fetches the page does not sign in.
+// Some scanners run the page in a real browser and do sign in. That is why a
+// link works any number of times until it runs out (useLink in src/auth/store.ts).
 
 import Link from 'next/link'
 
@@ -24,7 +25,7 @@ export default async function VerifyPage({ searchParams }: VerifyPageProps) {
         return (
             <AuthCard title="That link has expired">
                 <p className="text-sm text-muted">
-                    Each link works once, for a short time. Get a new one and use it straight away.
+                    Each link works for a short time. Get a new one and use it soon.
                 </p>
                 <Link href="/signin" className="block min-h-12 rounded-xl bg-maroon px-4 py-3 text-center font-bold text-on-maroon">
                     Get a new link

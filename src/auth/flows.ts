@@ -17,7 +17,7 @@ import {
 } from './rules'
 import type { LinkPurpose } from './rules'
 import {
-    consumeLink,
+    useLink,
     countLinksSince,
     createLink,
     createSession,
@@ -115,7 +115,7 @@ export async function verifySignInLink(
     token: string,
     next: string | undefined,
 ): Promise<VerifyResult> {
-    const link = await consumeLink(environment.db, token, environment.now)
+    const link = await useLink(environment.db, token, environment.now)
     if (link === null) {
         return { kind: 'invalid' }
     }

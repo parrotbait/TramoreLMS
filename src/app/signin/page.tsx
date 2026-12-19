@@ -27,7 +27,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
         return (
             <AuthCard title="Check your email">
                 <p className="text-sm text-muted">
-                    If you entered with that email, we sent you a link. You can use it once, for 30 minutes.
+                    If you entered with that email, we sent you a link. It works for 30 minutes.
                 </p>
                 <p className="text-sm text-muted">
                     Nothing there? Check your spam folder, or <Link href="/signin" className="font-semibold text-maroon underline">try again</Link>.

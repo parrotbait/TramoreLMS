@@ -23,7 +23,7 @@ export function signInEmail(link: string, purpose: LinkPurpose): EmailContent {
     const intro = isAdmin
         ? 'Here’s your link to the Last Man Standing admin area.'
         : 'Here’s your link to sign in to Last Man Standing.'
-    const footer = `The link works once, for ${minutes} minutes. If you didn’t ask for it, you can ignore this email.`
+    const footer = `The link works for ${minutes} minutes. If you didn’t ask for it, you can ignore this email.`
 
     const text = [
         intro,
@@ -58,7 +58,7 @@ export function welcomeEmail(link: string, competitionName: string, isDemo = fal
         ? `You’re in the demo, ${competitionName}. Your test payment worked. This is a pretend game, so no real money was taken.`
         : `Thanks for entering ${competitionName} and for helping Tramore Athletic. Your payment worked.`
     const next = 'Use this link to sign in and make your first pick:'
-    const footer = 'The link works once, for 24 hours. After that, ask for a new one on the sign-in page.'
+    const footer = 'The link works for 24 hours. After that, ask for a new one on the sign-in page.'
 
     // Demo players are not in the real game, so they don’t get the group invite.
     const text = [
@@ -92,7 +92,7 @@ export function addedEntryEmail(link: string, competitionName: string, displayNa
     const subject = 'You’re in · Last Man Standing'
     const intro = `You’ve been added to ${competitionName} as “${displayName}”. Thanks for helping Tramore Athletic.`
     const next = 'Use this link to sign in and make your first pick:'
-    const footer = 'The link works once, for 24 hours. After that, sign in on the website with this email address.'
+    const footer = 'The link works for 24 hours. After that, sign in on the website with this email address.'
 
     const text = [
         intro,
@@ -276,7 +276,7 @@ export function demoInviteEmail(link: string, guestName: string): EmailContent {
     const subject = 'Try the Last Man Standing demo'
     const intro = `Hi ${guestName}. You’re invited to try the Last Man Standing demo.`
     const about = 'It’s a pretend competition. Nothing is real, and no money is taken.'
-    const footer = 'The link works once, for 24 hours. After that, sign in on the website with this email.'
+    const footer = 'The link works for 24 hours. After that, sign in on the website with this email.'
 
     const text = [intro, about, '', 'Tap the link to sign in and make your pick:', link, '', footer, '', `Last Man Standing · ${brand.fundraisingLine}`].join('\n')
 

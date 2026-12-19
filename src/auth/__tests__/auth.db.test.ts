@@ -12,7 +12,7 @@ import { competitions, entries, people, sessions } from '@/db/schema'
 import { createTestDatabase } from '../../__tests__/support/database'
 import type { TestDatabase } from '../../__tests__/support/database'
 import { fakeMailer, seedCompetition } from '../../__tests__/support/payments'
-import { requestSignInLink } from '../flows'
+import { requestSignInLink, verifySignInLink } from '../flows'
 import type { AuthEnvironment } from '../flows'
 import {
     ADMIN_SESSION_TTL_MS,
@@ -20,9 +20,10 @@ import {
     MAX_PLAYER_LINKS_PER_HOUR,
     PLAYER_SESSION_TTL_MS,
 } from '../rules'
-import { createSession, findSession } from '../store'
+import { createLink, createSession, findSession } from '../store'
 
-const DAY_MS = 24 * 60 * 60 * 1000
+const MINUTE_MS = 60 * 1000
+const DAY_MS = 24 * 60 * MINUTE_MS
 const NOW = new Date('2026-11-22T12:00:00Z')
 
 let database: TestDatabase
@@ -201,5 +202,43 @@ describe('asking for a sign-in link', () => {
         await requestSignInLink(environment(mailer), 'aoife@example.ie', 'admin', undefined)
 
         expect(mailer.sent).toEqual([])
+    })
+})
+
+describe('using a sign-in link', () => {
+    function environmentAt(now: Date): AuthEnvironment {
+        return { db: database.db, mailer: fakeMailer(), now, siteUrl: 'https://lms.test', adminEmails: undefined }
+    }
+
+    it('still signs the person in after an email scanner has opened the link first', async () => {
+        const id = await person('aoife@example.ie')
+        const token = await createLink(database.db, id, 'signin', new Date(NOW.getTime() + 30 * MINUTE_MS), NOW)
+
+        // A mail scanner opens the link in a real browser seconds after it arrives.
+        const scanner = await verifySignInLink(environmentAt(new Date(NOW.getTime() + 5_000)), token, undefined)
+        // The person opens it ten minutes later.
+        const tenMinutesLater = environmentAt(new Date(NOW.getTime() + 10 * MINUTE_MS))
+        const realPerson = await verifySignInLink(tenMinutesLater, token, undefined)
+
+        expect(scanner.kind).toBe('signedIn')
+        expect(realPerson.kind).toBe('signedIn')
+    })
+
+    it('keeps working until it runs out, and not after', async () => {
+        const id = await person('aoife@example.ie')
+        const expiresAt = new Date(NOW.getTime() + 30 * MINUTE_MS)
+        const token = await createLink(database.db, id, 'signin', expiresAt, NOW)
+
+        const justBefore = await verifySignInLink(environmentAt(new Date(expiresAt.getTime() - 1)), token, undefined)
+        const atExpiry = await verifySignInLink(environmentAt(expiresAt), token, undefined)
+
+        expect(justBefore.kind).toBe('signedIn')
+        expect(atExpiry.kind).toBe('invalid')
+    })
+
+    it('never works for a token it did not make', async () => {
+        await person('aoife@example.ie')
+
+        expect((await verifySignInLink(environmentAt(NOW), 'not-a-real-token', undefined)).kind).toBe('invalid')
     })
 })

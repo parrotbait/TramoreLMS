@@ -75,20 +75,21 @@ export async function createLink(
 }
 
 /**
- * Uses a link up. Atomic: of two requests with the same token, only one wins.
- * Returns `null` for an unknown, used or expired link.
+ * Checks a link and notes when it was first used. A link works any number of times until it
+ * runs out. Email scanners open links in a real browser before people do, and some sign in.
+ * A single-use link was used up by the scanner, so the person could never sign in.
+ * Returns `null` for an unknown or expired link.
  */
-export async function consumeLink(
+export async function useLink(
     db: Database,
     token: string,
     now: Date,
 ): Promise<{ readonly personId: string; readonly purpose: LinkPurpose } | null> {
     const [link] = await db
         .update(magicLinks)
-        .set({ usedAt: now })
+        .set({ usedAt: sql`coalesce(${magicLinks.usedAt}, ${now.toISOString()}::timestamptz)` })
         .where(and(
             eq(magicLinks.tokenHash, hashToken(token)),
-            isNull(magicLinks.usedAt),
             gt(magicLinks.expiresAt, now),
         ))
         .returning({ personId: magicLinks.personId, purpose: magicLinks.purpose })

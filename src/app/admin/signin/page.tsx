@@ -24,7 +24,7 @@ export default async function AdminSignInPage({ searchParams }: AdminSignInPageP
         return (
             <AuthCard title="Check your email">
                 <p className="text-sm text-muted">
-                    If that address is an admin, we’ve sent a sign-in link. It works once, for 15 minutes.
+                    If that address is an admin, we’ve sent a sign-in link. It works for 15 minutes.
                 </p>
             </AuthCard>
         )

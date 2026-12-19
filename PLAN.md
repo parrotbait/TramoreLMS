@@ -22,7 +22,7 @@ Status: plan agreed on 2026-10-31. Built by 2026-11-04. Day-to-day running and t
 | 7b | Admin authority | The admin can override every automatic decision. Each override needs a reason and is written to an audit log. The feed never undoes an override. |
 | 8 | Auto-assign | At the cut-off, any active player with no valid pick gets the first team, in alphabetical order of club name, that they have not used and that has a fixture this week which is not postponed. Club names are the full official names with non-essential prefixes dropped. For example, “Bournemouth”, not “AFC Bournemouth”, so it sorts after Arsenal. If every team that plays has been used, the used teams start again first, so they always get a team (changed 2026-11-22, it used to be a free pass). Auto-picks are labelled “Auto”. |
 | 9 | Overrides | Two levels. A fixture override sets a fixture’s result and so affects everyone who picked it. A pick override sets one player’s outcome for one week. The team stays used after a pick override. There is no “bye” concept. |
-| 10 | Admin access | Magic link plus an email allowlist in the `ADMIN_EMAILS` environment variable. Admin links last 15 minutes and work once. Admin sessions last 7 days. No 2FA. |
+| 10 | Admin access | Magic link plus an email allowlist in the `ADMIN_EMAILS` environment variable. Admin links last 15 minutes. Admin sessions last 7 days. No 2FA. |
 | 10b | Multi-season | Every season is a new competition. Past competitions are archived read-only. Each competition has its own team list. |
 | 10c | Handover | All accounts belong to `tramoreathleticsecretary@gmail.com`, not a personal address. `RUNBOOK.md` documents operations. |
 | 10d | Branding | “Tramore Athletic Fundraiser” appears everywhere. The club colours and logo are in one theme file (see section 3a). The “€X raised” figure is shown only if an admin setting turns it on. It is off by default. |
@@ -246,9 +246,9 @@ Feed adapters map teams by ID, never by name. The full official names are our ow
 
 ## 7. Sign-in
 
-- **Players:** they request a link by email. The link is a single-use token, stored as a hash, and expires after 30 minutes. Opening it sets an HTTP-only, Secure, SameSite=Lax session cookie that lasts until the season ends.
-- **Reminder emails** contain a fresh sign-in link that goes straight to the pick screen. It works once and lasts until that week’s cut-off, not 30 minutes, because the email goes out up to 24 hours before.
-- **Admins:** the same flow, limited to `ADMIN_EMAILS`. Admin links last 15 minutes and work once. Admin sessions last 7 days. Every `/admin` request checks the session again.
+- **Players:** they request a link by email. The link is a token, stored as a hash. It works any number of times until it expires after 30 minutes (changed 2026-12-19: links used to work once, and email scanners that open links in a browser used them up). Opening it sets an HTTP-only, Secure, SameSite=Lax session cookie that lasts until the season ends.
+- **Reminder emails** contain a fresh sign-in link that goes straight to the pick screen. It lasts until that week’s cut-off, not 30 minutes, because the email goes out up to 24 hours before.
+- **Admins:** the same flow, limited to `ADMIN_EMAILS`. Admin links last 15 minutes. Admin sessions last 7 days. Every `/admin` request checks the session again.
 - **Several entries:** a signed-in person with more than one entry sees an entry switcher.
 - **Rate limits:** at most 3 sign-in emails per address per hour and 20 per IP address per hour.
 

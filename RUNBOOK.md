@@ -269,7 +269,7 @@ Last practised on 18 December 2026, into a local Postgres database (`createdb lm
 | Results don't come in | Check that `FOOTBALL_DATA_TOKEN` is set and valid. The tick JSON shows `feed: { error: … }` when it fails. Use fixture overrides until the feed is back. |
 | The admin home page says backups need attention | “Not set up”: connect the Blob store (section 6, “Backups”, step 3). “No backup yet” or “late”: open the backup job on cron-job.org and read its last response. `"ok": false` says why. A 401 means `CRON_SECRET` doesn't match. A message about the key means `BACKUP_PUBLIC_KEY` is missing or isn't a valid public key. |
 | The site shows “Something went wrong” | Vercel → Logs for the error. Check that Neon is up and `POSTGRES_URL` is set. |
-| A player says their sign-in link doesn't work | Links work once, for 30 minutes. Reminder links last until the cut-off. Ask them to get a new link at `/signin`. Some email apps open links early. The sign-in page needs a tap or JavaScript, so that doesn't use the link up. |
+| A player says their sign-in link doesn't work | A link works any number of times until it runs out: 30 minutes for a sign-in link, 24 hours for the welcome email, and until the cut-off for a reminder. Ask them to get a new link at `/signin`. Email scanners that open links first no longer use them up (changed 2026-12-19, links used to work once). |
 
 ---
 
