@@ -14,7 +14,7 @@ import { dublinDayKey, formatDublin, formatDublinDay, formatDublinTime } from '@
 import { fixturesOf, teamNameOf } from '@/view-models/context'
 import type { ViewContext } from '@/view-models/context'
 
-import { buybackLine, picksImageModel, statusImageModel } from './models'
+import { buybackLine, picksImageModel, statusImageModel, teamResultPhrase } from './models'
 import type { ShareSettings } from './models'
 
 /** The most popular team gets a line only when at least this share of players are on it. */
@@ -177,7 +177,8 @@ export function weekResultsText(context: ViewContext, settings: ShareSettings, w
     if (knockedOut.length > 0) {
         lines.push('', 'Who did the damage:')
         for (const [teamId, count] of knockedOut) {
-            lines.push(`${teamNameOf(context, teamId)}${resultPhrase(context, fixtures, teamId)}: ${count} out`)
+            const result = teamResultPhrase(context, fixtures, teamId)
+            lines.push(`${teamNameOf(context, teamId)}${result === '' ? '' : ` ${result}`}: ${count} out`)
         }
     }
 
@@ -241,35 +242,6 @@ function gameLines(context: ViewContext, weekNumber: number): string[] {
     }
 
     return lines
-}
-
-/** For example “ lost 0–2 to Arsenal” or “ drew 1–1 with Fulham”. Empty when there is no score. */
-function resultPhrase(context: ViewContext, fixtures: readonly Fixture[], teamId: TeamId): string {
-    const fixture = fixtures.find((candidate) => {
-        return candidate.homeTeamId === teamId || candidate.awayTeamId === teamId
-    })
-    if (fixture === undefined) {
-        return ''
-    }
-
-    const score = fixture.override?.kind === 'result'
-        ? fixture.override
-        : fixture.override === undefined && fixture.state.kind === 'finished'
-            ? fixture.state
-            : null
-    if (score === null) {
-        return ''
-    }
-
-    const isHome = fixture.homeTeamId === teamId
-    const mine = isHome ? score.home : score.away
-    const theirs = isHome ? score.away : score.home
-    const opponent = teamNameOf(context, isHome ? fixture.awayTeamId : fixture.homeTeamId)
-    if (mine === theirs) {
-        return ` drew ${mine}–${theirs} with ${opponent}`
-    }
-
-    return mine < theirs ? ` lost ${mine}–${theirs} to ${opponent}` : ` beat ${opponent} ${mine}–${theirs}`
 }
 
 function opponentOf(fixtures: readonly Fixture[], teamId: TeamId): TeamId | null {

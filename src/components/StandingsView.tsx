@@ -20,21 +20,17 @@ export function StandingsView({ model, progression, highlightEntryId, weekLinkPr
     return (
         <div className="space-y-4">
             <header>
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-                    {model.lastSettledWeek === 0 ? 'Before Week 1' : `After Week ${model.lastSettledWeek}`}
-                </p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">{model.weekLabel}</p>
                 <h2 className="text-2xl font-bold">{model.headline}</h2>
                 {model.winnerLine !== null
                     ? <p className="mt-2 rounded-2xl bg-gold px-4 py-3 font-bold text-on-gold">{model.winnerLine}</p>
                     : null}
-                {model.provisionallyOut.length > 0
-                    ? (
-                        <p className="mt-1 text-sm text-muted">
-                            {model.provisionallyOut.length} may be out.
-                            If everyone left goes out this week, they all stay in.
-                        </p>
-                    )
-                    : null}
+                {model.waitingLine === null
+                    ? null
+                    : <p className="mt-1 text-sm text-muted">{model.waitingLine}</p>}
+                {model.mayBeOutLine === null
+                    ? null
+                    : <p className="mt-1 text-sm text-muted">{model.mayBeOutLine}</p>}
             </header>
 
             <ProgressionGrid

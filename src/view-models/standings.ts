@@ -29,7 +29,13 @@ export interface StandingsModel {
     readonly provisionallyOut: readonly StandingRow[]
     readonly out: readonly OutRow[]
     readonly totalEntries: number
+    /** “Before Week 1”, “Week 2 so far” while a week is being played, or “After Week 2”. */
+    readonly weekLabel: string
     readonly headline: string
+    /** “3 still waiting on their game.” while a week is being played. `null` otherwise. */
+    readonly waitingLine: string | null
+    /** The rule 6 note, only while everyone still in could yet go out together. `null` otherwise. */
+    readonly mayBeOutLine: string | null
     readonly winnerLine: string | null
 }
 
@@ -75,6 +81,30 @@ export function buildStandings(context: ViewContext, prizeCents: number): Standi
         return left.name.localeCompare(right.name)
     }
 
+    // The week being played: the one after the last settled week, once any result in it is in.
+    const playingWeek = standings.lastSettledWeek + 1
+    const thisWeek = [...standings.entries.values()].flatMap((standing) => {
+        const entryWeek = standing.weeks.find((candidate) => {
+            return candidate.week === playingWeek
+        })
+        return entryWeek === undefined ? [] : [entryWeek]
+    })
+    const isThrough = thisWeek.some((entryWeek) => {
+        return entryWeek.outcome === 'through'
+    })
+    const isUnderWay = thisWeek.some((entryWeek) => {
+        return entryWeek.outcome !== 'pending'
+    })
+    const waiting = thisWeek.filter((entryWeek) => {
+        return entryWeek.outcome === 'pending'
+    }).length
+    // Rule 6 keeps everyone in only if everyone still in goes out. Once anyone is through,
+    // that can't happen, so a player who lost is out, even before the last game.
+    const standing = isThrough ? stillIn.length : stillIn.length + provisionallyOut.length
+    const weekLabel = isUnderWay && standings.outcome.kind === 'running'
+        ? `Week ${playingWeek} so far`
+        : standings.lastSettledWeek === 0 ? 'Before Week 1' : `After Week ${standings.lastSettledWeek}`
+
     return {
         lastSettledWeek: standings.lastSettledWeek,
         stillIn: stillIn.sort(byName),
@@ -83,7 +113,12 @@ export function buildStandings(context: ViewContext, prizeCents: number): Standi
             return right.week - left.week || left.name.localeCompare(right.name)
         }),
         totalEntries: standings.entries.size,
-        headline: `${stillIn.length + provisionallyOut.length} of ${standings.entries.size} still standing`,
+        weekLabel,
+        headline: `${standing} of ${standings.entries.size} still standing`,
+        waitingLine: isUnderWay && waiting > 0 ? `${waiting} still waiting on their game.` : null,
+        mayBeOutLine: !isThrough && provisionallyOut.length > 0
+            ? `${provisionallyOut.length} may be out. If everyone left goes out this week, they all stay in.`
+            : null,
         winnerLine: winnerLineOf(context, prizeCents),
     }
 }

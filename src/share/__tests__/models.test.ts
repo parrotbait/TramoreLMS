@@ -7,7 +7,7 @@ import type { GameState } from '@/engine'
 import { afterWeek, beforeCutoff, buildState } from '@/engine/testing/builder'
 import type { ViewContext } from '@/view-models/context'
 
-import { fixturesImageModel, picksImageModel, reminderText, shortTeamName, statusImageModel } from '../models'
+import { NAMES_SHOWN_UP_TO, fixturesImageModel, picksImageModel, reminderText, shortTeamName, statusImageModel } from '../models'
 import type { ShareSettings } from '../models'
 
 const settings: ShareSettings = {
@@ -75,16 +75,17 @@ describe('reminderText (Decision 11)', () => {
 describe('statusImageModel (Decision 16)', () => {
     const model = statusImageModel(contextOf(state, afterWeek(1)), settings, 1)
 
-    it('lists who is still in by name, alphabetically', () => {
-        expect(model.stillIn).toEqual(['Aoife', 'Bríd'])
+    it('counts who is still in, for the headline and the wall of dots', () => {
         expect(model.headline).toBe('2 of 4 still standing')
+        expect(model.dots).toEqual({ stillIn: 2, outThisWeek: 2, outEarlier: 0 })
     })
 
-    it('lists who went out this week, with their team and the score', () => {
-        expect(model.outThisWeek).toEqual([
-            { name: 'Ciarán', teamName: 'Chelsea', scoreLabel: '2–0' },
-            { name: 'Dara', teamName: 'Everton', scoreLabel: '1–1' },
+    it('groups who went out this week by their team, with the result, and no names', () => {
+        expect(model.outByTeam).toEqual([
+            { teamName: 'Chelsea', crestUrl: null, result: 'lost 0–2 to Arsenal', count: 1 },
+            { teamName: 'Everton', crestUrl: null, result: 'drew 1–1 with Fulham', count: 1 },
         ])
+        expect(JSON.stringify(model.outByTeam)).not.toContain('Ciarán')
     })
 
     it('shows the week, the prize, the next cut-off and the site', () => {
@@ -92,7 +93,7 @@ describe('statusImageModel (Decision 16)', () => {
         expect(model.footer).toMatch(/^Prize €300\.00 · Next cut-off .+ · tramorelastmanstanding\.ie$/)
     })
 
-    it('counts earlier eliminations instead of naming them', () => {
+    it('counts earlier eliminations apart from this week’s', () => {
         const later = buildState({
             weeks: [
                 { fixtures: [['Arsenal', 'Chelsea', '2-0'], ['Everton', 'Fulham', '1-1']] },
@@ -102,14 +103,31 @@ describe('statusImageModel (Decision 16)', () => {
             picks: { Aoife: ['Arsenal', 'Chelsea'], Bríd: ['Arsenal', 'Fulham'], Ciarán: ['Chelsea'], Dara: ['Everton'] },
         })
         const afterTwo = statusImageModel(contextOf(later, afterWeek(2)), settings, 2)
-        expect(afterTwo.outEarlier).toBe(2)
-        expect(afterTwo.outThisWeek?.map((player) => {
-            return player.name
-        })).toEqual(['Bríd'])
+
+        expect(afterTwo.dots).toEqual({ stillIn: 1, outThisWeek: 1, outEarlier: 2 })
+        expect(afterTwo.outByTeam).toEqual([{ teamName: 'Fulham', crestUrl: null, result: 'lost 0–2 to Chelsea', count: 1 }])
     })
 
-    it('shows counts only for a very big field', () => {
-        const names = Array.from({ length: 151 }, (_, index) => {
+    it('counts losers as out while the week is still being played, once anyone is through', () => {
+        const partWay = buildState({
+            weeks: [{ fixtures: [['Arsenal', 'Chelsea', '2-0'], ['Everton', 'Fulham']] }],
+            entries: ['Aoife', 'Bríd', 'Ciarán', 'Dara'],
+            picks: { Aoife: ['Arsenal'], Bríd: ['Arsenal'], Ciarán: ['Chelsea'], Dara: ['Everton'] },
+        })
+        const soFar = statusImageModel(contextOf(partWay, afterWeek(1)), settings, 1)
+
+        expect(soFar.subtitle).toBe('Week 1 so far · PL Matchday 12')
+        expect(soFar.headline).toBe('3 of 4 still standing')
+        expect(soFar.dots).toEqual({ stillIn: 3, outThisWeek: 1, outEarlier: 0 })
+        expect(soFar.outByTeam).toEqual([{ teamName: 'Chelsea', crestUrl: null, result: 'lost 0–2 to Arsenal', count: 1 }])
+    })
+
+    it('lists the names still in once only a few are left, alphabetically', () => {
+        expect(model.stillInNames).toEqual(['Aoife', 'Bríd'])
+    })
+
+    it('leaves the names out while the field is big', () => {
+        const names = Array.from({ length: NAMES_SHOWN_UP_TO + 1 }, (_, index) => {
             return `p${index}`
         })
         const big = buildState({
@@ -119,9 +137,10 @@ describe('statusImageModel (Decision 16)', () => {
                 return [name, ['Arsenal']]
             })),
         })
-        const model151 = statusImageModel(contextOf(big, afterWeek(1)), settings, 1)
-        expect(model151.stillIn).toBeNull()
-        expect(model151.headline).toBe('151 of 151 still standing')
+        const bigModel = statusImageModel(contextOf(big, afterWeek(1)), settings, 1)
+
+        expect(bigModel.stillInNames).toBeNull()
+        expect(bigModel.headline).toBe(`${NAMES_SHOWN_UP_TO + 1} of ${NAMES_SHOWN_UP_TO + 1} still standing`)
     })
 })
 

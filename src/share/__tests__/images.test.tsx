@@ -88,6 +88,36 @@ describe('WhatsApp images', () => {
         save('status.png', png)
     })
 
+    it('renders the standings for a big field with a wall of dots, and no names', async () => {
+        const players = Array.from({ length: 132 }, (_, index) => {
+            return `Player with a long name ${index}`
+        })
+        const teamsPicked = ['Arsenal', 'Arsenal', 'Arsenal', 'Brentford', 'Arsenal', 'Chelsea', 'Everton', 'Liverpool', 'Brentford', 'Arsenal']
+        const bigState = buildState({
+            weeks: [
+                { fixtures: [['Arsenal', 'Chelsea', '2-0'], ['Everton', 'Fulham', '1-1'], ['Liverpool', 'Brentford', '0-1']] },
+                { fixtures: [['Arsenal', 'Everton'], ['Chelsea', 'Fulham']] },
+            ],
+            entries: players,
+            picks: Object.fromEntries(players.map((name, index) => {
+                return [name, [teamsPicked[index % teamsPicked.length] ?? 'Arsenal']]
+            })),
+        })
+        const bigContext = { ...context, state: bigState, standings: computeStandings(bigState, now) }
+        const model = statusImageModel(bigContext, settings, 1)
+        const crestPaths = model.outByTeam.flatMap((team) => {
+            return team.crestUrl === null ? [] : [team.crestUrl]
+        })
+
+        const image = statusImage(model, await loadImageAssets(crestPaths))
+        const png = await render(image)
+
+        expect(model.stillInNames).toBeNull()
+        expect(model.dots.stillIn + model.dots.outThisWeek).toBe(132)
+        expect(pngSize(png)).toEqual({ width: 1080, height: image.height })
+        save('status-big.png', png)
+    })
+
     it('renders the picks image as a 1080-wide PNG', async () => {
         const model = picksImageModel(context, settings, 1)
         const crestPaths = model.teams.flatMap((team) => {

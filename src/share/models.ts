@@ -7,6 +7,7 @@
 //   Picks-revealed image players per team, no names
 
 import { isBuybackWindowOpen, isEligibleForWeek, splitPrize } from '@/engine'
+import type { EntryStanding, Fixture, TeamId } from '@/engine'
 import { dublinDayKey, formatDublin, formatDublinDay, formatDublinTime, formatEuro } from '@/lib/format'
 import { fixtureScoreLabel, fixturesOf, teamNameOf } from '@/view-models/context'
 import type { ViewContext } from '@/view-models/context'
@@ -18,8 +19,8 @@ export interface ShareSettings {
     readonly buybackFeeCents: number
 }
 
-/** Above this many players, the status image shows counts, not names. */
-export const NAMES_LIMIT = 150
+/** The status image names who is still in only once this many or fewer are left. */
+export const NAMES_SHOWN_UP_TO = 24
 
 export function reminderText(context: ViewContext, settings: ShareSettings, weekNumber: number): string {
     const { state, standings } = context
@@ -72,20 +73,31 @@ export function buybackLine(context: ViewContext, settings: ShareSettings, weekN
     return `Out in Week 1? Buy back in for ${formatEuro(settings.buybackFeeCents)} until ${until}.`
 }
 
-export interface OutPlayer {
-    readonly name: string
+/** One dot per player on the status image. */
+export interface DotCounts {
+    readonly stillIn: number
+    readonly outThisWeek: number
+    readonly outEarlier: number
+}
+
+/** A team that knocked players out this week. No names. */
+export interface OutTeam {
     readonly teamName: string
-    readonly scoreLabel: string | null
+    readonly crestUrl: string | null
+    /** For example “lost 0–2 to Arsenal”. Empty when there is no score. */
+    readonly result: string
+    readonly count: number
 }
 
 export interface StatusImageModel {
     readonly title: string
     readonly subtitle: string
     readonly headline: string
-    /** `null` when there are too many players to list. */
-    readonly stillIn: readonly string[] | null
-    readonly outThisWeek: readonly OutPlayer[] | null
-    readonly outEarlier: number
+    readonly dots: DotCounts
+    /** Busiest first. */
+    readonly outByTeam: readonly OutTeam[]
+    /** Who is still in, by name. `null` until few enough are left to list. */
+    readonly stillInNames: readonly string[] | null
     readonly winnerLine: string | null
     readonly footer: string
 }
@@ -94,15 +106,28 @@ export interface StatusImageModel {
 export function statusImageModel(context: ViewContext, settings: ShareSettings, weekNumber: number): StatusImageModel {
     const { standings } = context
     const all = [...standings.entries.values()]
-    const total = all.length
-    const isIn = (status: string) => {
-        return status === 'in' || status === 'winner' || status === 'provisionallyOut'
+    const weekOf = (standing: EntryStanding) => {
+        return standing.weeks.find((entryWeek) => {
+            return entryWeek.week === weekNumber
+        })
+    }
+    // While the week is being played, a player who lost is only provisionally out (rule 6).
+    // Once anyone is through, everyone still in can't all go out, so a loser is out now.
+    const isSettled = standings.lastSettledWeek >= weekNumber
+    const isDecided = all.some((standing) => {
+        return weekOf(standing)?.outcome === 'through'
+    })
+    const isOutThisWeek = (standing: EntryStanding) => {
+        const isLoserSoFar = isDecided && standing.status === 'provisionallyOut' && weekOf(standing)?.outcome === 'out'
+        return standing.eliminatedInWeek === weekNumber || isLoserSoFar
+    }
+    const isIn = (standing: EntryStanding) => {
+        const isStillProvisional = standing.status === 'provisionallyOut' && !isDecided
+        return standing.status === 'in' || standing.status === 'winner' || isStillProvisional
     }
 
     const stillIn = all
-        .filter((standing) => {
-            return isIn(standing.status)
-        })
+        .filter(isIn)
         .map((standing) => {
             return context.nameOf(standing.entryId)
         })
@@ -111,27 +136,27 @@ export function statusImageModel(context: ViewContext, settings: ShareSettings, 
         })
 
     const weekFixtures = fixturesOf(context, weekNumber)
-    const outThisWeek = all
-        .filter((standing) => {
-            return standing.eliminatedInWeek === weekNumber
-        })
+    const outTeamIds = all
+        .filter(isOutThisWeek)
         .map((standing) => {
-            const teamId = standing.weeks.find((entryWeek) => {
-                return entryWeek.week === weekNumber
-            })?.pick?.teamId ?? null
-            const fixture = teamId === null
-                ? undefined
-                : weekFixtures.find((candidate) => {
-                    return candidate.homeTeamId === teamId || candidate.awayTeamId === teamId
-                })
+            return weekOf(standing)?.pick?.teamId ?? null
+        })
+    const counts = new Map<string | null, number>()
+    for (const teamId of outTeamIds) {
+        counts.set(teamId, (counts.get(teamId) ?? 0) + 1)
+    }
+
+    const outByTeam = [...counts.entries()]
+        .map(([teamId, count]) => {
             return {
-                name: context.nameOf(standing.entryId),
                 teamName: teamNameOf(context, teamId),
-                scoreLabel: fixture === undefined ? null : fixtureScoreLabel(fixture),
+                crestUrl: teamId === null ? null : context.crestOf(teamId),
+                result: teamId === null ? '' : teamResultPhrase(context, weekFixtures, teamId),
+                count,
             }
         })
         .sort((left, right) => {
-            return left.name.localeCompare(right.name)
+            return right.count - left.count || left.teamName.localeCompare(right.teamName)
         })
 
     const outEarlier = all.filter((standing) => {
@@ -142,15 +167,14 @@ export function statusImageModel(context: ViewContext, settings: ShareSettings, 
         return week.number === weekNumber + 1
     })
     const nextCutoff = nextWeek?.cutoffAt === null || nextWeek === undefined ? null : formatDublin(nextWeek.cutoffAt)
-    const tooMany = total > NAMES_LIMIT
 
     return {
         title: settings.competitionName,
-        subtitle: `After Week ${weekNumber} · PL Matchday ${context.plMatchdayOf(weekNumber)}`,
-        headline: `${stillIn.length} of ${total} still standing`,
-        stillIn: tooMany ? null : stillIn,
-        outThisWeek: tooMany ? null : outThisWeek,
-        outEarlier,
+        subtitle: `${isSettled ? 'After Week' : 'Week'} ${weekNumber}${isSettled ? '' : ' so far'} · PL Matchday ${context.plMatchdayOf(weekNumber)}`,
+        headline: `${stillIn.length} of ${all.length} still standing`,
+        dots: { stillIn: stillIn.length, outThisWeek: outTeamIds.length, outEarlier },
+        outByTeam,
+        stillInNames: stillIn.length <= NAMES_SHOWN_UP_TO ? stillIn : null,
         winnerLine: winnerLine(context, settings),
         footer: [
             `Prize ${formatEuro(settings.prizeCents)}`,
@@ -160,6 +184,35 @@ export function statusImageModel(context: ViewContext, settings: ShareSettings, 
             return part !== null
         }).join(' · '),
     }
+}
+
+/** How a team’s game went, for example “lost 0–2 to Arsenal” or “drew 1–1 with Fulham”. Empty with no score. */
+export function teamResultPhrase(context: ViewContext, fixtures: readonly Fixture[], teamId: TeamId): string {
+    const fixture = fixtures.find((candidate) => {
+        return candidate.homeTeamId === teamId || candidate.awayTeamId === teamId
+    })
+    if (fixture === undefined) {
+        return ''
+    }
+
+    const score = fixture.override?.kind === 'result'
+        ? fixture.override
+        : fixture.override === undefined && fixture.state.kind === 'finished'
+            ? fixture.state
+            : null
+    if (score === null) {
+        return ''
+    }
+
+    const isHome = fixture.homeTeamId === teamId
+    const mine = isHome ? score.home : score.away
+    const theirs = isHome ? score.away : score.home
+    const opponent = teamNameOf(context, isHome ? fixture.awayTeamId : fixture.homeTeamId)
+    if (mine === theirs) {
+        return `drew ${mine}–${theirs} with ${opponent}`
+    }
+
+    return mine < theirs ? `lost ${mine}–${theirs} to ${opponent}` : `beat ${opponent} ${mine}–${theirs}`
 }
 
 export interface TeamCount {

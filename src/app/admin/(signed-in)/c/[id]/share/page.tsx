@@ -28,7 +28,16 @@ export default async function SharePage({ params, searchParams }: SharePageProps
     // latest week that has locked, as picks stay hidden until the cut-off.
     const reminderWeek = weekParam(requestedWeek, currentWeek ?? 1, highest)
     const pickWeek = weekParam(requestedWeek, latestRevealedWeek(data.context, currentWeek ?? 1), highest)
-    const settledWeek = Math.max(1, standings.lastSettledWeek)
+    // The standings follow the week being played once any of its results is in. Before
+    // that, they are for the last finished week.
+    const playingWeek = standings.lastSettledWeek + 1
+    const isPlayingWeekUnderWay = playingWeek <= highest && [...standings.entries.values()].some((standing) => {
+        return standing.weeks.some((entryWeek) => {
+            return entryWeek.week === playingWeek && entryWeek.outcome !== 'pending'
+        })
+    })
+    const settledWeek = isPlayingWeekUnderWay ? playingWeek : Math.max(1, standings.lastSettledWeek)
+    const isSoFar = standings.lastSettledWeek < settledWeek
     const base = `/admin/c/${id}/share`
     const stamp = rows.competition.name.replace(/[^\w-]+/g, '-')
     const picksText = picksClosedText(data.context, settings, pickWeek)
@@ -61,9 +70,9 @@ export default async function SharePage({ params, searchParams }: SharePageProps
                 <WeekLinks base={base} current={pickWeek} highest={currentWeek ?? 1} />
             </Card>
 
-            <Card title={`Standings after Week ${settledWeek}`}>
-                {standings.lastSettledWeek === 0
-                    ? <p className="text-sm text-muted">No week has finished yet. This shows the image as it will look.</p>
+            <Card title={isSoFar ? `Week ${settledWeek} standings so far` : `Standings after Week ${settledWeek}`}>
+                {isSoFar
+                    ? <p className="text-sm text-muted">This week isn’t finished. The image shows it so far.</p>
                     : null}
                 {resultsText === null
                     ? <p className="text-sm text-muted">The results message shows here when every game in the week is done.</p>
