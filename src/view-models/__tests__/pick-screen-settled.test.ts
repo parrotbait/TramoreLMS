@@ -50,6 +50,7 @@ describe('settledResultOf', () => {
             kind: 'through',
             headline: 'You’re through!',
             detail: 'Week 1: Arsenal 2–0 Chelsea. 1 player is left.',
+            weeksSurvived: 0,
         })
     })
 
@@ -82,5 +83,20 @@ describe('settledResultOf', () => {
         expect(result?.kind).toBe('staysIn')
         expect(result?.detail).toContain('everyone stays in')
         expect(result?.headline).not.toContain('through')
+    })
+
+    it('counts the earlier weeks a player got through, for the “You’re out” screen', () => {
+        const lateOut = buildState({
+            weeks: [
+                { fixtures: [['Arsenal', 'Chelsea', '2-0']] },
+                { fixtures: [['Arsenal', 'Everton', '1-0'], ['Chelsea', 'Fulham', '2-0']] },
+            ],
+            entries: ['ann', 'dan'],
+            picks: { ann: ['Arsenal', 'Everton'], dan: ['Arsenal', 'Chelsea'] },
+        })
+        const context2 = contextOf(lateOut, afterWeek(2))
+
+        expect(settledResultOf(context2, 'ann')).toMatchObject({ kind: 'out', week: 2, weeksSurvived: 1 })
+        expect(settledResultOf(context, 'bob')).toMatchObject({ kind: 'out', week: 1, weeksSurvived: 0 })
     })
 })

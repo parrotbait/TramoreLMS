@@ -134,6 +134,8 @@ export interface SettledResult {
     readonly kind: SettledResultKind
     readonly headline: string
     readonly detail: string
+    /** How many weeks before this one the player got through. For a kind word on the “You’re out” screen. */
+    readonly weeksSurvived: number
 }
 
 /**
@@ -154,10 +156,14 @@ export function settledResultOf(context: ViewContext, entryId: EntryId): Settled
     }
 
     const key = `${entryId}:${week}`
+    const weeksSurvived = (context.standings.entries.get(entryId)?.weeks ?? []).filter((candidate) => {
+        return candidate.week < week && (candidate.outcome === 'through' || candidate.reinstated)
+    }).length
     if (entryWeek.reinstated) {
         return {
             key,
             week,
+            weeksSurvived,
             kind: 'staysIn',
             headline: 'Everyone went out',
             detail: `Week ${week}: everyone who was in went out, so everyone stays in. Pick again for Week ${week + 1}.`,
@@ -168,6 +174,7 @@ export function settledResultOf(context: ViewContext, entryId: EntryId): Settled
         return {
             key,
             week,
+            weeksSurvived,
             kind: 'out',
             headline: 'You’re out',
             detail: outCauseOf(context, entryId) ?? `You went out in Week ${week}.`,
@@ -182,6 +189,7 @@ export function settledResultOf(context: ViewContext, entryId: EntryId): Settled
     return {
         key,
         week,
+        weeksSurvived,
         kind: 'through',
         headline: 'You’re through!',
         detail: `${game === '' ? `Week ${week} done.` : `Week ${week}: ${game}.`} ${left} ${left === 1 ? 'player is' : 'players are'} left.`,

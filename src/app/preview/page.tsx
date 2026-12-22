@@ -49,6 +49,24 @@ export default async function PreviewHomePage() {
             <p className="text-center text-sm text-muted">
                 All money after the prize goes to {brand.clubName}. Thank you for your support.
             </p>
+
+            <section className="rounded-2xl border border-line bg-subtle p-4 text-sm">
+                <h2 className="font-bold">Try these (development only)</h2>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                    <li>
+                        <Link href="/preview/skeleton" className="font-semibold text-maroon underline">Loading placeholders</Link>
+                        : the grey shapes shown while a page loads.
+                    </li>
+                    <li>
+                        <Link href="/preview/switcher" className="font-semibold text-maroon underline">Player switcher</Link>
+                        : switching takes 2.5 seconds here, so you can see it work.
+                    </li>
+                    <li>
+                        “You’re out” and “You’re through”: use the buttons above to play a week.
+                        A pop-up shows when the results are in. Use New season to see it again.
+                    </li>
+                </ul>
+            </section>
         </div>
     )
 }

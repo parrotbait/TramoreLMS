@@ -48,7 +48,7 @@ export default async function PlayerLayout({ children }: { readonly children: Re
                     </div>
                 )
                 : null}
-            <main className="mx-auto max-w-5xl space-y-4 px-4 py-4 pb-6">
+            <main data-dim-while-switching className="mx-auto max-w-5xl space-y-4 px-4 py-4 pb-6">
                 {page.kind === 'ready'
                     ? (
                         <>

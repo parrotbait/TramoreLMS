@@ -182,6 +182,10 @@ A demo never takes real money, and it never sends alert emails or the “New pla
 
 - **Try a change locally first** against the local database. `pnpm tick --no-feed --now <time>` runs a tick at a pretend time. It only runs against a local database.
 
+- **Try the player screens with no database.** Run `pnpm dev` and open `http://localhost:3000/preview`. It plays a made-up season. The buttons at the top move time on, so you can see the pick screen, the “You’re through” and “You’re out” pop-ups, and the standings. Two extra pages are there to look at things that are over in a blink: `/preview/skeleton` (the grey loading shapes) and `/preview/switcher` (the player switcher, made slow on purpose). It only works in development, never in production.
+
+- **The heading font** is kept in `src/app/fonts` (see the README there), so a build needs no internet.
+
 ### Backups
 
 The site backs itself up **every 6 hours**. cron-job.org calls `/api/cron/backup`, the same way it calls the tick. Each run:

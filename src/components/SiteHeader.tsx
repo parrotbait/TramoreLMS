@@ -20,7 +20,7 @@ export function SiteHeader({ homeHref, links }: SiteHeaderProps) {
                 <Link href={homeHref} className="flex items-center gap-3">
                     <Image src={brand.logoPath} alt={`${brand.clubName} crest`} width={44} height={45} priority />
                     <span>
-                        <span className="block text-lg font-bold leading-tight">Last Man Standing</span>
+                        <span className="font-display block text-xl font-bold leading-tight tracking-wide">Last Man Standing</span>
                         <span className="block text-xs opacity-90">{brand.fundraisingLine}</span>
                     </span>
                 </Link>

@@ -17,6 +17,8 @@
     --color-form-win: var(--colour-form-win);
     --color-form-draw: var(--colour-form-draw);
     --color-form-loss: var(--colour-form-loss);
+    /* The heading font from src/app/layout.tsx, with the plain system font as the fallback. */
+    --font-display: var(--font-display-face), system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 body {
@@ -24,6 +26,33 @@ body {
     color: var(--colour-text);
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     -webkit-tap-highlight-color: transparent;
+}
+
+/*
+ * Headings use the display font. The first name is the font from src/app/layout.tsx. The rest
+ * is what shows if it has not loaded yet.
+ */
+h1,
+h2,
+h3 {
+    font-family: var(--font-display-face), system-ui, -apple-system, "Segoe UI", sans-serif;
+    letter-spacing: 0.01em;
+}
+
+/*
+ * While the player switcher is working (src/components/EntrySwitcher.tsx), fade the page it controls and ignore taps
+ * on it, so it is clear something is happening. The short wait before the fade starts stops a quick switch flickering.
+ */
+body:has([data-switching]) [data-dim-while-switching] {
+    opacity: 0.45;
+    pointer-events: none;
+    transition: opacity 200ms ease-out 250ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body:has([data-switching]) [data-dim-while-switching] {
+        transition: none;
+    }
 }
 
 /* Confetti for “You’re through!” (src/components/ResultReveal.tsx). Falls once and fades. */

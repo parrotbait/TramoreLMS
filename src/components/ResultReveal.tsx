@@ -4,12 +4,14 @@
 // layout shows it, so it appears on Pick, Picks or Standings, whichever they open first.
 //   - Through: “You’re through!” with a short burst of confetti. It closes by
 //     itself after a couple of seconds, or on a tap.
-//   - Out: a clear “You’re out” that stays until the player taps OK. No confetti.
+//   - Out: a clear “You’re out” that stays until the player closes it. No confetti. It is kind:
+//     how many weeks they got through, one short dry line, and a way to see the standings.
 //   - Everyone went out and stays in: a short note, no confetti.
 // It shows once for each player and week. The browser remembers that it was seen.
 
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 import type { SettledResult } from '@/view-models/pick-screen-extras'
@@ -56,7 +58,13 @@ function markSeen(key: string): boolean {
     }
 }
 
-export function ResultReveal({ result }: { readonly result: SettledResult | null }) {
+interface ResultRevealProps {
+    readonly result: SettledResult | null
+    /** Where “See the standings” goes. The preview has its own standings page. */
+    readonly standingsHref?: string
+}
+
+export function ResultReveal({ result, standingsHref = '/standings' }: ResultRevealProps) {
     const [isOpen, setIsOpen] = useState(false)
     const [pieces, setPieces] = useState<readonly Piece[]>([])
     const resultKey = result?.key
@@ -90,8 +98,6 @@ export function ResultReveal({ result }: { readonly result: SettledResult | null
         return null
     }
 
-    const isOut = result.kind === 'out'
-
     return (
         <div
             role="dialog"
@@ -121,29 +127,74 @@ export function ResultReveal({ result }: { readonly result: SettledResult | null
                 })}
             </div>
 
-            <div
-                className={`relative w-full max-w-sm rounded-3xl px-6 py-8 text-center shadow-2xl motion-safe:animate-[reveal-pop_0.25s_ease-out] ${
-                    isOut ? 'bg-maroon text-on-maroon' : 'bg-gold text-on-gold'
-                }`}
-            >
-                <p className="text-5xl" aria-hidden="true">{isOut ? '😔' : result.kind === 'staysIn' ? '🤝' : '🎉'}</p>
-                <h2 className="mt-2 text-3xl font-extrabold">{result.headline}</h2>
-                <p className="mt-2 text-base">{result.detail}</p>
-                {isOut
-                    ? (
-                        <button
-                            type="button"
-                            autoFocus
-                            className="mt-5 min-h-12 w-full rounded-xl bg-surface px-4 py-3 font-bold text-ink"
-                            onClick={() => {
-                                setIsOpen(false)
-                            }}
-                        >
-                            OK
-                        </button>
-                    )
-                    : <p className="mt-4 text-xs opacity-75">Tap to close</p>}
-            </div>
+            <RevealCard
+                result={result}
+                standingsHref={standingsHref}
+                onClose={() => {
+                    setIsOpen(false)
+                }}
+            />
         </div>
+    )
+}
+
+interface RevealCardProps {
+    readonly result: SettledResult
+    readonly standingsHref: string
+    readonly onClose: () => void
+}
+
+/** The card in the middle of the screen. Apart from the dialog, so it can be tested. */
+export function RevealCard({ result, standingsHref, onClose }: RevealCardProps) {
+    const isOut = result.kind === 'out'
+
+    return (
+        <div
+            className={`relative w-full max-w-sm rounded-3xl px-6 py-8 text-center shadow-2xl motion-safe:animate-[reveal-pop_0.25s_ease-out] ${
+                isOut ? 'bg-maroon text-on-maroon' : 'bg-gold text-on-gold'
+            }`}
+        >
+            <p className="text-5xl" aria-hidden="true">{result.kind === 'through' ? '🎉' : result.kind === 'staysIn' ? '🤝' : '😔'}</p>
+            <h2 className="mt-2 text-3xl font-extrabold">{result.headline}</h2>
+            <p className="mt-2 text-base">{result.detail}</p>
+            {isOut
+                ? <OutActions weeksSurvived={result.weeksSurvived} standingsHref={standingsHref} onClose={onClose} />
+                : <p className="mt-4 text-xs opacity-75">Tap to close</p>}
+        </div>
+    )
+}
+
+/** What a player who is out is told, after what happened. Short and kind. */
+function OutActions({ weeksSurvived, standingsHref, onClose }: {
+    readonly weeksSurvived: number
+    readonly standingsHref: string
+    readonly onClose: () => void
+}) {
+    return (
+        <>
+            {weeksSurvived > 0
+                ? (
+                    <p className="mt-3 text-base font-semibold">
+                        You got through {weeksSurvived} {weeksSurvived === 1 ? 'week' : 'weeks'}.
+                    </p>
+                )
+                : null}
+            <p className="mt-1 text-base opacity-90">Hard luck. Blame the referee.</p>
+            <Link
+                href={standingsHref}
+                onClick={onClose}
+                className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-surface px-4 py-3 font-bold text-ink"
+            >
+                See the standings
+            </Link>
+            <button
+                type="button"
+                autoFocus
+                className="mt-2 min-h-12 w-full rounded-xl px-4 py-3 font-semibold text-on-maroon underline-offset-4 hover:underline"
+                onClick={onClose}
+            >
+                Close
+            </button>
+        </>
     )
 }
