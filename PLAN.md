@@ -14,7 +14,7 @@ Status: plan agreed on 2026-10-31. Built by 2026-11-04. Day-to-day running and t
 | 2 | Identity | Magic-link sign-in by email. No passwords. One email can hold several entries. |
 | 3 | Feed | football-data.org is the primary feed (existing key). The FPL API is a cross-check. A game week is a Premier League matchday. |
 | 4 | Start | Competition Week 1 is set in the admin area as a PL matchday. The setting locks at the Week 1 cut-off. Entries close 1 hour before the Week 1 cut-off, so a late payer can still pick (changed 2026-12-18, it used to be at the cut-off). |
-| 4b | Buy-back team | A player who buys back keeps their Week 1 team as used. |
+| 4b | Buy-back team | A player who buys back keeps their Week 1 team as used. Online buy-back closes 1 hour before the Week 2 cut-off, like entries, so a payment cannot land after a single survivor has been named the winner (changed 2026-12-23). The admin can still record one by hand until the cut-off. |
 | 5 | Draws | A draw is out. |
 | 6 | End conditions | One survivor wins immediately. If everyone still in goes out in the same week, they all stay in. Their teams from that week stay used. At matchday 38 the survivors share the prize. |
 | 6b | Prize | €300. It is a per-competition setting. |
@@ -163,7 +163,8 @@ payment           id, entry_id, kind, method, amount_cents, fee_cents, stripe_se
                   stripe_payment_intent_id, status, refunded_at, note, created_at
 pick              id, entry_id, week_id, team_id (nullable for a pass), source, updated_at
                   unique (entry_id, week_id)
-                  unique (entry_id, team_id) where team_id is not null
+                  no unique on (entry_id, team_id): the restart rule lets a team be picked again
+                  (the old index was dropped in migration 0010)
 pick_override     id, entry_id, week_id, outcome, reason, actor_email, created_at
 magic_link        token_hash, person_id, purpose, expires_at, used_at
 session           id_hash, person_id, is_admin, expires_at

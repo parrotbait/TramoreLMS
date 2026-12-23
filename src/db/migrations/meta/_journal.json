@@ -71,6 +71,13 @@
       "when": 1797605532927,
       "tag": "0009_team_standing",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798042018549,
+      "tag": "0010_drop_pick_team_unique",
+      "breakpoints": true
     }
   ]
 }

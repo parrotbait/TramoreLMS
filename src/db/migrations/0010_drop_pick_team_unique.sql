@@ -1,0 +1,1 @@
+DROP INDEX "pick_entry_team_key";

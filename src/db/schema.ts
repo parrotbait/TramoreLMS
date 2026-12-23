@@ -309,7 +309,6 @@ export const picks = pgTable('pick', {
 }, (table) => {
     return [
         uniqueIndex('pick_entry_week_key').on(table.entryId, table.weekId),
-        uniqueIndex('pick_entry_team_key').on(table.entryId, table.teamId).where(sql`${table.teamId} is not null`),
         check('pick_pass_has_no_team', sql`(${table.source} = 'autoPass') = (${table.teamId} is null)`),
     ]
 })
