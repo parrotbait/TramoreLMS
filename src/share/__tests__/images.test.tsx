@@ -15,8 +15,9 @@ import { afterWeek, beforeCutoff, buildState } from '@/engine/testing/builder'
 import type { ViewContext } from '@/view-models/context'
 
 import { loadImageAssets } from '../assets'
-import { IMAGE_WIDTH, fixturesImage, picksImage, statusImage } from '../images'
+import { IMAGE_WIDTH, fixturesImage, picksImage, runImage, statusImage } from '../images'
 import { fixturesImageModel, picksImageModel, statusImageModel } from '../models'
+import type { RunImageModel, RunWeek } from '../run'
 
 const settings = {
     competitionName: 'Last Man Standing 2026/27',
@@ -192,6 +193,51 @@ describe('WhatsApp images', () => {
         expect(pngSize(png)).toEqual({ width: 1080, height: image.height })
         save('fixtures.png', png)
     })
+})
+
+describe('the My run card', () => {
+    const CLUBS = [
+        'arsenal', 'liverpool', 'brighton-and-hove-albion', 'chelsea', 'brentford', 'leeds-united', 'manchester-city',
+        'newcastle-united', 'tottenham-hotspur', 'fulham', 'everton', 'aston-villa', 'sunderland', 'hull-city',
+        'crystal-palace', 'bournemouth', 'nottingham-forest', 'ipswich-town', 'coventry-city', 'manchester-united',
+    ]
+    function modelOf(weeks: number, outInLast: boolean): RunImageModel {
+        const run = Array.from({ length: weeks }, (_, index): RunWeek => {
+            const club = CLUBS[index % CLUBS.length] ?? 'arsenal'
+            return {
+                week: index + 1,
+                teamName: club,
+                crestUrl: `/crests/${club}.png`,
+                result: outInLast && index === weeks - 1 ? 'out' : 'through',
+            }
+        })
+        return {
+            title: 'Last Man Standing 2026/27',
+            playerName: 'Aoife K',
+            headline: outInLast ? `Out in Week ${weeks}` : 'Still standing',
+            subline: outInLast ? `Lasted ${weeks - 1} weeks. Blame the referee.` : `Survived ${weeks} weeks in a row`,
+            weeks: run,
+            standingLine: outInLast ? '61 of 132 still standing' : weeks > 20 ? '3 of 132 still standing' : '61 of 132 still standing',
+            footer: 'Prize €300.00 · tramorelastmanstanding.ie',
+            isOut: outInLast,
+        }
+    }
+
+    for (const [name, weeks, isOut] of [['6 weeks', 6, false], ['10 weeks', 10, false], ['23 weeks', 23, false], ['out in 7', 7, true]] as const) {
+        it(`renders ${name} as a 1080-wide PNG`, async () => {
+            const model = modelOf(weeks, isOut)
+            const assets = await loadImageAssets(model.weeks.flatMap((week) => {
+                return week.crestUrl === null ? [] : [week.crestUrl]
+            }))
+
+            const image = runImage(model, assets)
+            const png = await render(image)
+
+            expect(png.subarray(0, 8)).toEqual(PNG_SIGNATURE)
+            expect(pngSize(png)).toEqual({ width: 1080, height: image.height })
+            save(`run-${weeks}${isOut ? '-out' : ''}.png`, png)
+        })
+    }
 })
 
 function save(fileName: string, png: Buffer) {

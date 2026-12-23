@@ -274,6 +274,8 @@ Last practised on 18 December 2026, into a local Postgres database (`createdb lm
 | The admin home page says backups need attention | “Not set up”: connect the Blob store (section 6, “Backups”, step 3). “No backup yet” or “late”: open the backup job on cron-job.org and read its last response. `"ok": false` says why. A 401 means `CRON_SECRET` doesn't match. A message about the key means `BACKUP_PUBLIC_KEY` is missing or isn't a valid public key. |
 | The site shows “Something went wrong” | Vercel → Logs for the error. Check that Neon is up and `POSTGRES_URL` is set. |
 | A player says their sign-in link doesn't work | A link works any number of times until it runs out: 30 minutes for a sign-in link, 24 hours for the welcome email, and until the cut-off for a reminder. Ask them to get a new link at `/signin`. Email scanners that open links first no longer use them up (changed 2026-12-19, links used to work once). |
+| The live strip says “Your game is on.” with no score | The pick screen shows LIVE for a game from kick-off for about two hours. The score comes from football-data.org, asked at most once a minute for the whole site. No score means the feed was down, rate-limited, or had no live score for that game. It does not stop results: the tick still settles the week. It sorts itself out on the next minute. To see what the feed says during a game, run `pnpm feed:check`. |
+| The “My run” card says nothing to share | It shows weeks whose cut-off has passed, so it appears after the first cut-off. It is made from the player's own entry, chosen with the switcher. |
 
 ---
 

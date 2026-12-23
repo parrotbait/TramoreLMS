@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
     // (src/share/assets.ts). Vercel doesn't put public/ in functions.
     outputFileTracingIncludes: {
         '/admin/**/share/**': ['./public/brand/*.png', './public/crests/*.png'],
+        // The player's own “My run” card.
+        '/pick/run.png': ['./public/brand/*.png', './public/crests/*.png'],
     },
 }
 

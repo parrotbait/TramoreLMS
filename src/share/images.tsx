@@ -11,6 +11,7 @@ import type { ReactElement } from 'react'
 import { brand, colours } from '@/theme/tokens'
 
 import type { FixturesImageModel, PicksImageModel, StatusImageModel } from './models'
+import type { RunImageModel, RunWeek } from './run'
 
 export const IMAGE_WIDTH = 1080
 const PADDING = 56
@@ -519,6 +520,150 @@ function Footer({ text }: { readonly text: string }) {
             }}
         >
             {text}
+        </div>
+    )
+}
+
+const RUN_GAP = 10
+const RUN_SMALL_GRID_MAX = 6
+const RUN_MEDIUM_GRID_MAX = 10
+
+interface RunLayout {
+    readonly cols: number
+    readonly cell: number
+    readonly crest: number
+    readonly rowHeight: number
+}
+
+/** One row up to 6 weeks, then five across up to 10, then eight across, so a whole season still fits. */
+function runLayoutFor(weeks: number): RunLayout {
+    const cols = weeks <= RUN_SMALL_GRID_MAX ? Math.max(1, weeks) : weeks <= RUN_MEDIUM_GRID_MAX ? 5 : 8
+    const room = Math.floor((CONTENT_WIDTH - RUN_GAP * (cols - 1)) / cols)
+    // A short run keeps its cells a sensible size. A longer one fills the width, so each row has exactly `cols`.
+    const cell = weeks <= RUN_SMALL_GRID_MAX ? Math.min(150, room) : room
+    const crest = Math.min(96, cell - 28)
+    return { cols, cell, crest, rowHeight: crest + 96 }
+}
+
+/** The “My run” card: one player's weeks so far, a crest for each, ticked or crossed. */
+export function runImage(model: RunImageModel, assets: ImageAssets): Sized {
+    const layout = runLayoutFor(model.weeks.length)
+    const rows = Math.ceil(model.weeks.length / layout.cols)
+    const gridHeight = rows * layout.rowHeight + (rows - 1) * RUN_GAP
+    const height = HEADER_HEIGHT + 24 + 56 + 100 + 64 + gridHeight + 90 + FOOTER_HEIGHT + PADDING
+
+    return {
+        height,
+        element: (
+            <Frame>
+                <Header title={model.title} subtitle="My run" logo={assets.logo} />
+                <div style={{ display: 'flex', flexDirection: 'column', padding: `24px ${PADDING}px 0` }}>
+                    <div style={{ display: 'flex', alignItems: 'center', height: 56, fontSize: 32, fontWeight: 700, color: colours.muted }}>
+                        {model.playerName}
+                    </div>
+                    <div
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            height: 100,
+                            fontSize: 84,
+                            fontWeight: 700,
+                            color: model.isOut ? '#444444' : colours.maroon,
+                        }}
+                    >
+                        {model.headline}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', height: 64, fontSize: 34, color: colours.text }}>
+                        {model.subline}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: RUN_GAP, width: CONTENT_WIDTH }}>
+                        {model.weeks.map((week) => {
+                            return <RunCell key={week.week} week={week} layout={layout} assets={assets} />
+                        })}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', height: 90, fontSize: 38, fontWeight: 700, color: colours.text }}>
+                        {model.standingLine}
+                    </div>
+                </div>
+                <Footer text={model.footer} />
+            </Frame>
+        ),
+    }
+}
+
+function RunCell({ week, layout, assets }: {
+    readonly week: RunWeek
+    readonly layout: RunLayout
+    readonly assets: ImageAssets
+}) {
+    const crest = week.crestUrl === null ? null : assets.crestOf(week.crestUrl)
+
+    return (
+        <div
+            style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                width: layout.cell,
+                height: layout.rowHeight,
+                padding: '12px 0',
+                borderRadius: 16,
+                background: week.result === 'out' ? `${colours.maroon}1A` : colours.subtle,
+            }}
+        >
+            {crest === null
+                ? <div style={{ display: 'flex', width: layout.crest, height: layout.crest }} />
+                : (
+                    // Satori only understands a plain img. next/image can't render here.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={crest} width={layout.crest} height={layout.crest} style={{ objectFit: 'contain' }} />
+                )}
+            <div style={{ display: 'flex', fontSize: 24, color: colours.muted }}>{`Wk ${week.week}`}</div>
+            <RunMark result={week.result} />
+        </div>
+    )
+}
+
+/** A tick or a cross, drawn as shapes: the image has no emoji font, and may not have these symbols. */
+function RunMark({ result }: { readonly result: RunWeek['result'] }) {
+    const fill = result === 'through' ? colours.formWin : result === 'out' ? colours.formLoss : colours.formDraw
+
+    return (
+        <div
+            style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                background: fill,
+            }}
+        >
+            {result === 'through'
+                ? (
+                    <div
+                        style={{
+                            display: 'flex',
+                            width: 10,
+                            height: 20,
+                            marginTop: -4,
+                            borderRight: '4px solid #FFFFFF',
+                            borderBottom: '4px solid #FFFFFF',
+                            transform: 'rotate(45deg)',
+                        }}
+                    />
+                )
+                : null}
+            {result === 'out'
+                ? (
+                    <div style={{ display: 'flex', position: 'relative', width: 22, height: 22 }}>
+                        <div style={{ display: 'flex', position: 'absolute', left: 9, top: 0, width: 4, height: 22, background: '#FFFFFF', transform: 'rotate(45deg)' }} />
+                        <div style={{ display: 'flex', position: 'absolute', left: 9, top: 0, width: 4, height: 22, background: '#FFFFFF', transform: 'rotate(-45deg)' }} />
+                    </div>
+                )
+                : null}
         </div>
     )
 }

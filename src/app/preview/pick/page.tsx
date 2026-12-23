@@ -17,6 +17,7 @@ export default async function PreviewPickPage() {
         <div className="mx-auto max-w-md">
             <PickScreen
                 model={model}
+                runCardUrl="/preview/run.png"
                 pickAction={previewPick}
                 buybackAction={previewBuyBack}
                 buybackFeeLabel={formatEuro(BUYBACK_CENTS)}

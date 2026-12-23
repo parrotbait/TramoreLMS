@@ -23,6 +23,7 @@ import type {
 
 import { selectedStyleFor } from '@/theme/club-colours'
 
+import { RUN_CARD_URL, ShareRun } from './ShareRun'
 import { TeamCrest } from './TeamCrest'
 import { TeamForm } from './TeamForm'
 import { WeekBanner } from './WeekBanner'
@@ -33,6 +34,8 @@ export type PickActionResult =
 
 interface PickScreenProps {
     readonly model: PickScreenModel
+    /** Where the “My run” card is made. The preview has its own. */
+    readonly runCardUrl?: string
     readonly pickAction: (teamId: string) => Promise<PickActionResult>
     readonly buybackAction?: () => Promise<void>
     readonly buybackFeeLabel: string
@@ -47,7 +50,13 @@ interface Toast {
     readonly text: string
 }
 
-export function PickScreen({ model, pickAction, buybackAction, buybackFeeLabel }: PickScreenProps) {
+export function PickScreen({
+    model,
+    runCardUrl = RUN_CARD_URL,
+    pickAction,
+    buybackAction,
+    buybackFeeLabel,
+}: PickScreenProps) {
     const [optimisticTeamId, setOptimisticTeamId] = useOptimistic(model.currentPick?.teamId ?? null)
     const [, startTransition] = useTransition()
     const [toast, setToast] = useState<Toast | null>(null)
@@ -177,7 +186,7 @@ export function PickScreen({ model, pickAction, buybackAction, buybackFeeLabel }
                 )
                 : null}
 
-            <History items={model.history} />
+            <History items={model.history} runCardUrl={runCardUrl} />
 
             {toast !== null
                 ? (
@@ -553,14 +562,17 @@ function TeamButton({ team, isSelected, isLocked, onChoose }: {
     )
 }
 
-function History({ items }: { readonly items: readonly HistoryItem[] }) {
+function History({ items, runCardUrl }: { readonly items: readonly HistoryItem[]; readonly runCardUrl: string }) {
     if (items.length === 0) {
         return null
     }
 
     return (
         <section>
-            <h3 className="mb-2 text-sm font-bold">Your picks so far</h3>
+            <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold">Your picks so far</h3>
+                <ShareRun cardUrl={runCardUrl} />
+            </div>
             <ol className="flex flex-wrap gap-2">
                 {items.map((item) => {
                     const mark = item.reinstated ? '↺' : item.outcome === 'through' ? '✓' : item.outcome === 'out' ? '✗' : '…'
