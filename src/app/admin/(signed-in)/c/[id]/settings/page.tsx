@@ -6,6 +6,7 @@ import {
     setEntriesOpenAction,
     updateCompetitionAction,
 } from '@/admin/actions'
+import { requireAdmin } from '@/admin/guard'
 import { loadAdminCompetition } from '@/admin/load'
 import { CompetitionNav } from '@/components/admin/CompetitionNav'
 import { ActionPanel, Card, Field, Submit } from '@/components/admin/ui'
@@ -15,6 +16,9 @@ interface SettingsProps {
 }
 
 export default async function CompetitionSettings({ params }: SettingsProps) {
+    // The layout also checks, but a layout is not re-run on every request. Check here, next to the data.
+    await requireAdmin()
+
     const { id } = await params
     const { rows, currentWeek } = await loadAdminCompetition(id)
     const competition = rows.competition

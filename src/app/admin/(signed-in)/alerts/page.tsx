@@ -3,12 +3,16 @@
 import { desc, eq, isNotNull, isNull } from 'drizzle-orm'
 
 import { resolveAlertAction } from '@/admin/actions'
+import { requireAdmin } from '@/admin/guard'
 import { ActionPanel, Card, Field, Submit } from '@/components/admin/ui'
 import { getDatabase } from '@/db/client'
 import { alerts, competitions } from '@/db/schema'
 import { formatDublin } from '@/lib/format'
 
 export default async function AlertsPage() {
+    // The layout also checks, but a layout is not re-run on every request. Check here, next to the data.
+    await requireAdmin()
+
     const db = getDatabase()
     const columns = {
         id: alerts.id,

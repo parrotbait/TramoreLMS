@@ -7,6 +7,7 @@ import { notFound } from 'next/navigation'
 
 import { overrideCutoffAction, overrideFixtureAction, overridePickAction, setPickAction } from '@/admin/actions'
 import { toDublinInputValue } from '@/admin/forms'
+import { requireAdmin } from '@/admin/guard'
 import { loadAdminCompetition } from '@/admin/load'
 import { adminPickChoices } from '@/admin/picks'
 import { CompetitionNav } from '@/components/admin/CompetitionNav'
@@ -20,6 +21,9 @@ interface WeekProps {
 }
 
 export default async function WeekPage({ params }: WeekProps) {
+    // The layout also checks, but a layout is not re-run on every request. Check here, next to the data.
+    await requireAdmin()
+
     const { id, week: weekParam } = await params
     const data = await loadAdminCompetition(id)
     const { rows, context, currentWeek } = data

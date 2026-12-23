@@ -6,6 +6,7 @@
 
 import { desc, inArray } from 'drizzle-orm'
 
+import { requireAdmin } from '@/admin/guard'
 import { Card } from '@/components/admin/ui'
 import { getDatabase } from '@/db/client'
 import {
@@ -22,6 +23,9 @@ import { formatDublin } from '@/lib/format'
 type AuditRow = typeof auditLog.$inferSelect
 
 export default async function AuditPage() {
+    // The layout also checks, but a layout is not re-run on every request. Check here, next to the data.
+    await requireAdmin()
+
     const db = getDatabase()
     const rows = await db.select().from(auditLog).orderBy(desc(auditLog.at)).limit(200)
     const labels = await describeTargets(rows)

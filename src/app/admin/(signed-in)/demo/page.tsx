@@ -5,6 +5,7 @@
 
 import Link from 'next/link'
 
+import { requireAdmin } from '@/admin/guard'
 import { siteUrl } from '@/auth/session'
 import { CopyText } from '@/components/admin/ShareActions'
 import { Card, Field, Stat, Submit } from '@/components/admin/ui'
@@ -19,6 +20,9 @@ import { formatDublin } from '@/lib/format'
 import { isStripeTestMode } from '@/payments/stripe'
 
 export default async function DemoPage() {
+    // The layout also checks, but a layout is not re-run on every request. Check here, next to the data.
+    await requireAdmin()
+
     const status = await demoStatus(getDatabase())
 
     if (status === null) {

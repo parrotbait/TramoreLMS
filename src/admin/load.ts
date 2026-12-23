@@ -18,6 +18,7 @@ import { crestUrlOf } from '@/lib/crests'
 import { isUuid } from '@/lib/ids'
 import type { ViewContext } from '@/view-models/context'
 
+import { requireAdmin } from './guard'
 import { moneyTotals } from './money'
 import type { MoneyTotals } from './money'
 
@@ -37,6 +38,8 @@ export interface AdminCompetition {
 }
 
 export const loadAdminCompetition = cache(async (competitionId: string): Promise<AdminCompetition> => {
+    // Emails, payments and picks leave this function. Check here as well as in the page and the layout.
+    await requireAdmin()
     if (!isUuid(competitionId)) {
         notFound()
     }
@@ -129,6 +132,7 @@ export const loadAdminCompetition = cache(async (competitionId: string): Promise
 })
 
 export async function listCompetitions() {
+    await requireAdmin()
     const db = getDatabase()
     const list = await db.select().from(competitions).orderBy(desc(competitions.createdAt))
     const counts = list.length === 0

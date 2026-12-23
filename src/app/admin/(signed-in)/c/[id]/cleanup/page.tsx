@@ -5,6 +5,7 @@
 
 import { deleteChosenEntriesAction } from '@/admin/actions'
 import { isTestPayment } from '@/admin/delete-competition'
+import { requireAdmin } from '@/admin/guard'
 import { loadAdminCompetition } from '@/admin/load'
 import type { PaymentRow } from '@/admin/load'
 import { CompetitionNav } from '@/components/admin/CompetitionNav'
@@ -48,6 +49,9 @@ const MONEY_LABEL: Readonly<Record<Money, string>> = {
 }
 
 export default async function CleanupPage({ params }: CleanupProps) {
+    // The layout also checks, but a layout is not re-run on every request. Check here, next to the data.
+    await requireAdmin()
+
     const { id } = await params
     const data = await loadAdminCompetition(id)
     const { rows, currentWeek } = data

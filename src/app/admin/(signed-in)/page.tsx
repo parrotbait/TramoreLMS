@@ -3,6 +3,7 @@
 import Link from 'next/link'
 
 import { createCompetitionAction } from '@/admin/actions'
+import { requireAdmin } from '@/admin/guard'
 import { listCompetitions } from '@/admin/load'
 import { BackupStatus } from '@/components/admin/BackupStatus'
 import { Card, Field, Submit } from '@/components/admin/ui'
@@ -11,6 +12,9 @@ import { formatEuro } from '@/lib/format'
 import { openCompetitionForEntries } from '@/payments/service'
 
 export default async function AdminHomePage() {
+    // The layout also checks, but a layout is not re-run on every request. Check here, next to the data.
+    await requireAdmin()
+
     const competitions = await listCompetitions()
     const takingEntries = await openCompetitionForEntries(getDatabase(), new Date())
 

@@ -5,6 +5,7 @@
 
 import Link from 'next/link'
 
+import { requireAdmin } from '@/admin/guard'
 import { loadAdminCompetition } from '@/admin/load'
 import { CompetitionNav } from '@/components/admin/CompetitionNav'
 import { Card, Stat } from '@/components/admin/ui'
@@ -15,6 +16,9 @@ interface DashboardProps {
 }
 
 export default async function CompetitionDashboard({ params }: DashboardProps) {
+    // The layout also checks, but a layout is not re-run on every request. Check here, next to the data.
+    await requireAdmin()
+
     const { id } = await params
     const data = await loadAdminCompetition(id)
     const { rows, standings, money, currentWeek } = data

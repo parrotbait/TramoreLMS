@@ -12,6 +12,7 @@ import {
     withdrawEntryAction,
 } from '@/admin/actions'
 import { matchesSearch, withdrawalWeek } from '@/admin/forms'
+import { requireAdmin } from '@/admin/guard'
 import { loadAdminCompetition } from '@/admin/load'
 import type { AdminCompetition, PaymentRow } from '@/admin/load'
 import { CompetitionNav } from '@/components/admin/CompetitionNav'
@@ -25,6 +26,9 @@ interface EntriesProps {
 }
 
 export default async function EntriesPage({ params, searchParams }: EntriesProps) {
+    // The layout also checks, but a layout is not re-run on every request. Check here, next to the data.
+    await requireAdmin()
+
     const { id } = await params
     const query = ((await searchParams).q ?? '').trim()
     const data = await loadAdminCompetition(id)

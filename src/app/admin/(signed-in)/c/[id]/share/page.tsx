@@ -4,6 +4,7 @@
 // the reminder, the picks message and image, and the results message and standings image
 // (Decisions 11 and 16).
 
+import { requireAdmin } from '@/admin/guard'
 import { CompetitionNav } from '@/components/admin/CompetitionNav'
 import { CopyText, ImageActions } from '@/components/admin/ShareActions'
 import { Card } from '@/components/admin/ui'
@@ -19,6 +20,9 @@ interface SharePageProps {
 }
 
 export default async function SharePage({ params, searchParams }: SharePageProps) {
+    // The layout also checks, but a layout is not re-run on every request. Check here, next to the data.
+    await requireAdmin()
+
     const { id } = await params
     const { data, settings } = await loadShareData(id)
     const { rows, currentWeek, standings } = data
