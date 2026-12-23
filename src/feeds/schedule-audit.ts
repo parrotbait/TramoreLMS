@@ -75,6 +75,21 @@ export function auditSchedule(input: AuditInput): readonly ScheduleAlert[] {
         })
     }
 
+    alerts.push(...scheduleCountAlerts(input))
+
+    return alerts
+}
+
+/**
+ * Every team must play exactly once in every week that is still to play. A team with no game
+ * cannot be picked that week. A team with two games makes a pick ambiguous: which game counts?
+ * Pure, and needs no feed, so the tick can run it the moment a week opens. The keys match the
+ * periodic audit’s, so the same problem is raised once.
+ */
+export function scheduleCountAlerts(
+    input: Pick<AuditInput, 'fixtures' | 'weeks' | 'teams'>,
+): readonly ScheduleAlert[] {
+    const alerts: ScheduleAlert[] = []
     for (const week of input.weeks) {
         if (week.isSettled) {
             continue
@@ -107,7 +122,7 @@ export function auditSchedule(input: AuditInput): readonly ScheduleAlert[] {
                 : {
                     kind: 'scheduleTeamTwice',
                     key: `scheduleTeamTwice:${week.number}:${slug(team.fullName)}`,
-                    message: `${team.fullName} has ${games} games in ${where}. Check the fixtures.`,
+                    message: `${team.fullName} has ${games} games in ${where}. A pick of them may count the wrong game. Check the fixtures.`,
                 })
         }
     }

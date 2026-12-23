@@ -7,7 +7,7 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { alerts, competitions, fixtures, teamStandings, teams, weeks } from '@/db/schema'
+import { alerts, competitions, entries, fixtures, payments, people, teamStandings, teams, weeks } from '@/db/schema'
 import type { FeedStanding } from '@/feeds/football-data'
 import type { FeedMatch } from '@/feeds/types'
 import { reconcileCheckout, reconcilePendingCheckouts, RECONCILE_BATCH } from '@/payments/service'
@@ -518,5 +518,91 @@ describe('the league table for the pick screen', () => {
 
         expect(reports[0]?.feed).toBe('synced')
         expect(await savedTable()).toHaveLength(4)
+    })
+})
+
+describe('a finished competition', () => {
+    async function addPaidEntry(competitionId: string, name: string): Promise<void> {
+        await database.db.transaction(async (tx) => {
+            const [person] = await tx.insert(people).values({ email: `${name.toLowerCase()}@example.ie` }).returning()
+            const [entry] = await tx.insert(entries).values({
+                competitionId,
+                personId: person?.id ?? '',
+                displayName: name,
+                displayNameKey: name.toLowerCase(),
+                status: 'active',
+            }).returning()
+            await tx.insert(payments).values({
+                entryId: entry?.id ?? '',
+                kind: 'entry',
+                method: 'cash',
+                status: 'paid',
+                amountCents: 1000,
+            })
+        })
+    }
+
+    async function statusOf(competitionId: string): Promise<string | undefined> {
+        const [row] = await database.db.select().from(competitions).where(eq(competitions.id, competitionId))
+        return row?.status
+    }
+
+    it('runs again when a correction means there is no winner, so the cron moves it on', async () => {
+        const competitionId = await seedCompetition(database.db)
+        await addPaidEntry(competitionId, 'Ann')
+        await addPaidEntry(competitionId, 'Bob')
+        await database.db.update(competitions).set({ status: 'finished' }).where(eq(competitions.id, competitionId))
+
+        await runTick(database.db, ticking, null)
+
+        expect(await statusOf(competitionId)).toBe('running')
+    })
+
+    it('stays finished while it is still won', async () => {
+        const competitionId = await seedCompetition(database.db)
+        await database.db.update(competitions).set({ status: 'finished' }).where(eq(competitions.id, competitionId))
+
+        await runTick(database.db, ticking, null)
+
+        expect(await statusOf(competitionId)).toBe('finished')
+    })
+})
+
+describe('a week that opens with a wrong fixture list', () => {
+    async function schedulePlans(): Promise<readonly string[]> {
+        const rows = await database.db.select().from(alerts)
+        return rows.map((row) => {
+            return row.key ?? ''
+        }).filter((key) => {
+            return key.startsWith('schedule')
+        }).sort()
+    }
+
+    it('warns the admin at once when a team has no game, without waiting for the periodic check', async () => {
+        await seedCompetition(database.db)
+        await database.db.delete(fixtures).where(eq(fixtures.externalId, 2))
+
+        // 10:00 UTC is not an audit hour, and there is no feed. Only the opening check can raise this.
+        await runTick(database.db, ticking, null)
+
+        expect(await schedulePlans()).toEqual(['scheduleTeamMissing:1:everton', 'scheduleTeamMissing:1:fulham'])
+    })
+
+    it('does not raise the same alert again on the next tick', async () => {
+        await seedCompetition(database.db)
+        await database.db.delete(fixtures).where(eq(fixtures.externalId, 2))
+
+        await runTick(database.db, ticking, null)
+        await runTick(database.db, new Date(ticking.getTime() + 10 * 60 * 1000), null)
+
+        expect(await schedulePlans()).toHaveLength(2)
+    })
+
+    it('raises nothing for a complete week', async () => {
+        await seedCompetition(database.db)
+
+        await runTick(database.db, ticking, null)
+
+        expect(await schedulePlans()).toEqual([])
     })
 })

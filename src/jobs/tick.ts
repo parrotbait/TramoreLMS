@@ -13,11 +13,11 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 
 import type { Database } from '@/db/client'
 import { fromFixtureState, toGameState } from '@/db/game-state'
-import { activeCompetitionIds, loadCompetitionRows } from '@/db/load'
+import { activeCompetitionIds, finishedCompetitionIds, loadCompetitionRows } from '@/db/load'
 import type { Executor } from '@/db/load'
 import { alerts, competitions, fixtures, picks, weeks } from '@/db/schema'
 import type { FixtureChange } from '@/feeds/sync'
-import { auditSchedule, isScheduleCheckDue } from '@/feeds/schedule-audit'
+import { auditSchedule, isScheduleCheckDue, scheduleCountAlerts } from '@/feeds/schedule-audit'
 import { syncFixtures } from '@/feeds/sync'
 import { competitionNow } from '@/demo/clock'
 import type { FeedStanding } from '@/feeds/football-data'
@@ -75,6 +75,17 @@ export async function runTickSafely(
             reports.push(await tickCompetition(db, competitionId, now, feeds))
         } catch (error) {
             console.error(`Tick failed for competition ${competitionId}:`, error)
+            failures.push({ competitionId, message: error instanceof Error ? error.message : String(error) })
+        }
+    }
+
+    // A finished competition runs again if a correction takes its winner away. No feed call for these:
+    // they only need the rules applied to what we hold.
+    for (const competitionId of await finishedCompetitionIds(db)) {
+        try {
+            reports.push(await tickCompetition(db, competitionId, now, null))
+        } catch (error) {
+            console.error(`Tick failed for finished competition ${competitionId}:`, error)
             failures.push({ competitionId, message: error instanceof Error ? error.message : String(error) })
         }
     }
@@ -196,6 +207,33 @@ async function tickCompetition(
             await tx.update(weeks)
                 .set({ cutoffAt: opening.cutoffAt, openedAt: clock })
                 .where(and(eq(weeks.id, weekIdOf(opening.weekNumber)), sql`${weeks.openedAt} is null`))
+        }
+
+        // The moment a week opens, check every team plays once. Do not wait for the periodic check,
+        // which can be up to 6 hours away and needs a feed. The week still opens: the admin decides.
+        if (plan.openings.length > 0) {
+            const opened = new Set(plan.openings.map((opening) => {
+                return opening.weekNumber
+            }))
+            const openedAlerts = scheduleCountAlerts({
+                fixtures: rows.fixtures.map((row) => {
+                    return {
+                        externalId: row.externalId,
+                        weekNumber: weekNumberOf(rows, row.weekId),
+                        homeTeamId: row.homeTeamId,
+                        awayTeamId: row.awayTeamId,
+                    }
+                }),
+                weeks: rows.weeks.filter((week) => {
+                    return opened.has(week.number)
+                }).map((week) => {
+                    return { number: week.number, plMatchday: week.plMatchday, isSettled: false }
+                }),
+                teams: rows.teams,
+            })
+            newAlerts += await insertAlerts(tx, competitionId, openedAlerts.map((alert) => {
+                return { kind: alert.kind, key: alert.key, fixtureId: null, message: alert.message }
+            }))
         }
 
         if (plan.picks.length > 0) {

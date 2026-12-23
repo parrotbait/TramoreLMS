@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { auditSchedule, isScheduleCheckDue } from '../schedule-audit'
+import { auditSchedule, isScheduleCheckDue, scheduleCountAlerts } from '../schedule-audit'
 import type { AuditFixture, AuditWeek } from '../schedule-audit'
 import type { FeedMatch } from '../types'
 
@@ -122,5 +122,44 @@ describe('auditSchedule', () => {
         const settled = [{ number: 1, plMatchday: 11, isSettled: true }, ...weeks.slice(1)]
 
         expect(auditSchedule({ fixtures: without, weeks: settled, teams, feed })).toEqual([])
+    })
+})
+
+describe('scheduleCountAlerts', () => {
+    it('is empty when every team plays once in the week', () => {
+        expect(scheduleCountAlerts({ fixtures, weeks: [weeks[0] as AuditWeek], teams })).toEqual([])
+    })
+
+    it('names a team with no game, and says it cannot be picked', () => {
+        const missing = fixtures.filter((fixture) => {
+            return fixture.externalId !== 2
+        })
+
+        const alerts = scheduleCountAlerts({ fixtures: missing, weeks: [weeks[0] as AuditWeek], teams })
+
+        expect(alerts.map((alert) => {
+            return alert.key
+        })).toEqual(['scheduleTeamMissing:1:everton', 'scheduleTeamMissing:1:fulham'])
+        expect(alerts[0]?.message).toContain('Everton has no game in Week 1')
+        expect(alerts[0]?.message).toContain('can’t be picked')
+    })
+
+    it('names a team with two games', () => {
+        const twice = [
+            ...fixtures,
+            { externalId: 9, weekNumber: 1, homeTeamId: 'ars', awayTeamId: 'ful' },
+        ]
+
+        const alerts = scheduleCountAlerts({ fixtures: twice, weeks: [weeks[0] as AuditWeek], teams })
+
+        expect(alerts.map((alert) => {
+            return alert.key
+        })).toEqual(['scheduleTeamTwice:1:arsenal', 'scheduleTeamTwice:1:fulham'])
+    })
+
+    it('skips a settled week', () => {
+        const settled: AuditWeek = { number: 1, plMatchday: 11, isSettled: true }
+
+        expect(scheduleCountAlerts({ fixtures: [], weeks: [settled], teams })).toEqual([])
     })
 })

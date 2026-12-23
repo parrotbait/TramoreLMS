@@ -38,7 +38,7 @@ const unopened = buildState({
 })
 
 describe('planTick: opening weeks (Decision 12)', () => {
-    it('does nothing for a draft or finished competition', () => {
+    it('does nothing for a draft competition', () => {
         expect(tick(unopened, beforeCutoff(1), 'draft')).toEqual({
             openings: [],
             picks: [],
@@ -46,7 +46,6 @@ describe('planTick: opening weeks (Decision 12)', () => {
             status: 'draft',
             alerts: [],
         })
-        expect(tick(unopened, beforeCutoff(1), 'finished').openings).toEqual([])
     })
 
     it('opens Week 1 as soon as the competition is open, fixing the cut-off', () => {
@@ -306,6 +305,59 @@ describe('planTick: settling and status', () => {
             picks: { ann: ['Arsenal', 'Everton'], bob: ['Everton', 'Chelsea'] },
         })
         expect(tick(won, afterWeek(2)).status).toBe('finished')
+    })
+
+    describe('a finished competition', () => {
+        const won = buildState({
+            weeks: [
+                { fixtures: [['Arsenal', 'Chelsea', '1-0'], ['Everton', 'Fulham', '1-0']] },
+                { fixtures: [['Arsenal', 'Everton', '0-1'], ['Chelsea', 'Fulham', '0-0']] },
+            ],
+            entries: ['ann', 'bob'],
+            picks: { ann: ['Arsenal', 'Everton'], bob: ['Everton', 'Chelsea'] },
+        })
+
+        it('stays finished, and does nothing, while it is still won', () => {
+            expect(tick(won, afterWeek(2), 'finished', [1, 2])).toEqual({
+                openings: [],
+                picks: [],
+                settledWeeks: [],
+                status: 'finished',
+                alerts: [],
+            })
+        })
+
+        it('goes back to running when a correction means there is no winner any more', () => {
+            // An admin fixes Week 2: Everton v Arsenal now ends 0-0, so ann is out as well as bob...
+            // ...so a draw puts both out, everyone goes out together, and both stay in (rule 6).
+            const corrected = buildState({
+                weeks: [
+                    { fixtures: [['Arsenal', 'Chelsea', '1-0'], ['Everton', 'Fulham', '1-0']] },
+                    { fixtures: [['Arsenal', 'Everton', '0-0'], ['Chelsea', 'Fulham', '0-0']] },
+                    { fixtures: [['Arsenal', 'Chelsea'], ['Everton', 'Fulham']], open: false },
+                ],
+                entries: ['ann', 'bob'],
+                picks: { ann: ['Arsenal', 'Everton'], bob: ['Everton', 'Chelsea'] },
+            })
+
+            expect(tick(corrected, afterWeek(2), 'finished', [1, 2]).status).toBe('running')
+        })
+
+        it('carries on with the week after a correction, not just the status', () => {
+            const corrected = buildState({
+                weeks: [
+                    { fixtures: [['Arsenal', 'Chelsea', '1-0'], ['Everton', 'Fulham', '1-0']] },
+                    { fixtures: [['Arsenal', 'Everton', '0-0'], ['Chelsea', 'Fulham', '0-0']] },
+                    { fixtures: [['Arsenal', 'Chelsea'], ['Everton', 'Fulham']], open: false },
+                ],
+                entries: ['ann', 'bob'],
+                picks: { ann: ['Arsenal', 'Everton'], bob: ['Everton', 'Chelsea'] },
+            })
+
+            expect(tick(corrected, afterWeek(2), 'finished', [1, 2]).openings).toEqual([
+                { weekNumber: 3, cutoffAt: cutoffOf(3) },
+            ])
+        })
     })
 
     describe('with nobody entered', () => {

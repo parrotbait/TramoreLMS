@@ -66,6 +66,10 @@ const BLOCKED_WARNING_MS = 24 * 60 * 60 * 1000
 const RESULT_OVERDUE_MS = 4 * 60 * 60 * 1000
 
 export function planTick(input: TickInput): TickPlan {
+    if (input.status === 'finished') {
+        return planFinished(input)
+    }
+
     if (!ACTIVE.has(input.status)) {
         return { openings: [], picks: [], settledWeeks: [], status: input.status, alerts: [] }
     }
@@ -109,6 +113,21 @@ export function planTick(input: TickInput): TickPlan {
         status: nextStatus(input, working, standings.outcome.kind),
         alerts,
     }
+}
+
+/**
+ * A finished competition is not final. Standings are derived, so a correction
+ * (a fixture override, a pick override, a removal, a late buy-back) can mean there
+ * is no winner any more. When that happens the competition runs again, so weeks
+ * open, lock and settle as normal. While it is still won, nothing changes.
+ */
+function planFinished(input: TickInput): TickPlan {
+    const outcome = computeStandings(input.state, input.now).outcome.kind
+    if (outcome !== 'running') {
+        return { openings: [], picks: [], settledWeeks: [], status: 'finished', alerts: [] }
+    }
+
+    return planTick({ ...input, status: 'running' })
 }
 
 /**

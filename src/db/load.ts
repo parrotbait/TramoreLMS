@@ -64,3 +64,19 @@ export async function activeCompetitionIds(db: Executor): Promise<readonly strin
         return row.id
     })
 }
+
+/**
+ * Finished competitions, never a demo. A finished competition can run again if a
+ * correction means it has no winner any more, so the tick looks at these too. It
+ * does not fetch feeds for them (see `runTickSafely`).
+ */
+export async function finishedCompetitionIds(db: Executor): Promise<readonly string[]> {
+    const rows = await db
+        .select({ id: competitions.id })
+        .from(competitions)
+        .where(and(eq(competitions.status, 'finished'), eq(competitions.isDemo, false)))
+
+    return rows.map((row) => {
+        return row.id
+    })
+}
