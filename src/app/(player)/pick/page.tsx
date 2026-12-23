@@ -14,7 +14,7 @@ export default async function PickPage() {
 
     if (page.currentWeek === null) {
         return (
-            <section className="mx-auto max-w-md rounded-2xl border-2 border-line bg-surface px-4 py-4">
+            <section className="plain-headings mx-auto max-w-md rounded-2xl border-2 border-line bg-surface px-4 py-4">
                 <h2 className="font-bold">Week 1 isn’t open yet</h2>
                 <p className="mt-1 text-sm text-muted">You’re entered and paid. Picks open soon.</p>
             </section>
@@ -26,7 +26,7 @@ export default async function PickPage() {
     const model = buildPickScreen(page.context, page.entry.entryId, weekNumber)
 
     return (
-        <div className="mx-auto max-w-md">
+        <div className="plain-headings mx-auto max-w-md">
             <PickScreen
                 model={model}
                 pickAction={pickTeamAction.bind(null, page.entry.entryId, weekNumber)}

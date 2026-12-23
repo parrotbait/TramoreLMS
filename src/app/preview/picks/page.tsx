@@ -22,7 +22,7 @@ export default async function PreviewPicksPage({ searchParams }: PreviewPicksPag
     })
 
     return (
-        <div className="mx-auto max-w-md">
+        <div className="plain-headings mx-auto max-w-md">
             <PicksReveal model={buildPicksReveal(viewContextOf(session), weekNumber)} weekLinks={weekLinks} />
         </div>
     )

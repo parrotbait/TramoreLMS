@@ -14,7 +14,7 @@ export default async function PreviewPickPage() {
     const model = buildPickScreen(viewContextOf(session), YOU, session.timeline.weekNumber)
 
     return (
-        <div className="mx-auto max-w-md">
+        <div className="plain-headings mx-auto max-w-md">
             <PickScreen
                 model={model}
                 runCardUrl="/preview/run.png"

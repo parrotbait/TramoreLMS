@@ -39,6 +39,12 @@ h3 {
     letter-spacing: 0.01em;
 }
 
+/* The Pick and Picks screens keep the plain body font for their headings, as they looked before. */
+.plain-headings :is(h1, h2, h3) {
+    font-family: inherit;
+    letter-spacing: normal;
+}
+
 /*
  * While the player switcher is working (src/components/EntrySwitcher.tsx), fade the page it controls and ignore taps
  * on it, so it is clear something is happening. The short wait before the fade starts stops a quick switch flickering.

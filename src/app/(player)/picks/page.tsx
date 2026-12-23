@@ -16,7 +16,7 @@ export default async function PicksPage({ searchParams }: PicksPageProps) {
 
     if (page.currentWeek === null) {
         return (
-            <section className="mx-auto max-w-md rounded-2xl border-2 border-line bg-surface px-4 py-4">
+            <section className="plain-headings mx-auto max-w-md rounded-2xl border-2 border-line bg-surface px-4 py-4">
                 <h2 className="font-bold">No picks yet</h2>
                 <p className="mt-1 text-sm text-muted">Everyone’s picks appear here after each cut-off.</p>
             </section>
@@ -30,7 +30,7 @@ export default async function PicksPage({ searchParams }: PicksPageProps) {
     })
 
     return (
-        <div className="mx-auto max-w-md">
+        <div className="plain-headings mx-auto max-w-md">
             <PicksReveal model={buildPicksReveal(page.context, weekNumber)} weekLinks={weekLinks} />
         </div>
     )
