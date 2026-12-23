@@ -18,6 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import type { EntryId } from '@/engine'
+import { shortTeamName } from '@/lib/short-team-name'
 import type {
     ProgressionCell,
     ProgressionModel,
@@ -46,6 +47,7 @@ const CARD_HEIGHT_PX = 170
 type Filter =
     | 'everyone'
     | 'stillIn'
+    | 'team'
 
 /** The crest whose card is open, and where it is on the screen. */
 interface OpenCard {
@@ -70,6 +72,16 @@ export function ProgressionGrid({ model, highlightEntryId, weekLinkPrefix }: Pro
     const [query, setQuery] = useState('')
     const [card, setCard] = useState<OpenCard | null>(null)
     const [openRunId, setOpenRunId] = useState<string | null>(null)
+    // “Who else is on my team?”: your own team by default, or any team you pick.
+    const ownTeam = useMemo(() => {
+        return model.sections.flatMap((section) => {
+            return section.rows
+        }).find((row) => {
+            return row.entryId === highlightEntryId
+        })?.weekTeamName ?? null
+    }, [model.sections, highlightEntryId])
+    const [pickedTeam, setPickedTeam] = useState<string | null>(null)
+    const chosenTeam = pickedTeam ?? ownTeam ?? model.sameTeam?.teams[0]?.teamName ?? null
     const [visibleWidth, setVisibleWidth] = useState(0)
 
     // Open on the week that is being played, not on the last week of the season.
@@ -139,20 +151,21 @@ export function ProgressionGrid({ model, highlightEntryId, weekLinkPrefix }: Pro
         const needle = normalise(query)
         return withEntryFirst(model.sections, highlightEntryId)
             .filter((section) => {
-                return filter === 'everyone' || section.isStillIn
+                return filter !== 'stillIn' || section.isStillIn
             })
             .map((section) => {
                 return {
                     ...section,
                     rows: section.rows.filter((row) => {
-                        return needle === '' || normalise(row.name).includes(needle)
+                        const isOnTeam = filter !== 'team' || row.weekTeamName === chosenTeam
+                        return isOnTeam && (needle === '' || normalise(row.name).includes(needle))
                     }),
                 }
             })
             .filter((section) => {
                 return section.rows.length > 0
             })
-    }, [model.sections, highlightEntryId, filter, query])
+    }, [model.sections, highlightEntryId, filter, query, chosenTeam])
 
     const stillInCount = model.sections.find((section) => {
         return section.isStillIn
@@ -183,7 +196,7 @@ export function ProgressionGrid({ model, highlightEntryId, weekLinkPrefix }: Pro
     return (
         <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-                <div role="group" aria-label="Show" className="inline-flex rounded-xl border border-line bg-subtle p-0.5">
+                <div role="group" aria-label="Show" className="inline-flex max-w-full flex-wrap rounded-xl border border-line bg-subtle p-0.5">
                     <FilterButton
                         isActive={filter === 'everyone'}
                         onClick={() => {
@@ -200,6 +213,20 @@ export function ProgressionGrid({ model, highlightEntryId, weekLinkPrefix }: Pro
                     >
                         Still in ({stillInCount})
                     </FilterButton>
+                    {model.sameTeam === null
+                        ? null
+                        : (
+                            <FilterButton
+                                isActive={filter === 'team'}
+                                onClick={() => {
+                                    setFilter('team')
+                                }}
+                            >
+                                {ownTeam === null
+                                    ? 'By team'
+                                    : `On ${shortTeamName(ownTeam)} (${countOnTeam(model.sameTeam, ownTeam)})`}
+                            </FilterButton>
+                        )}
                 </div>
                 <input
                     type="search"
@@ -209,11 +236,19 @@ export function ProgressionGrid({ model, highlightEntryId, weekLinkPrefix }: Pro
                     }}
                     placeholder="Find a player"
                     aria-label="Find a player"
-                    className="min-h-9 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm"
+                    className="min-h-9 min-w-36 flex-1 rounded-xl border border-line bg-surface px-3 text-sm"
                 />
             </div>
 
-            <p className="text-xs text-muted">Tap a crest for the game, or a name for their whole run.</p>
+            {filter === 'team' && model.sameTeam !== null && chosenTeam !== null
+                ? (
+                    <TeamPicker
+                        sameTeam={model.sameTeam}
+                        chosenTeam={chosenTeam}
+                        onChoose={setPickedTeam}
+                    />
+                )
+                : <p className="text-xs text-muted">Tap a crest for the game, or a name for their whole run.</p>}
 
             <div ref={scroller} className="overflow-x-auto rounded-2xl border border-line bg-surface">
                 <table
@@ -619,4 +654,41 @@ function normalise(text: string): string {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .trim()
+}
+
+function countOnTeam(sameTeam: NonNullable<ProgressionModel['sameTeam']>, teamName: string): number {
+    return sameTeam.teams.find((team) => {
+        return team.teamName === teamName
+    })?.count ?? 0
+}
+
+/** Choose which team to look at, and say how many players are on it. */
+function TeamPicker({ sameTeam, chosenTeam, onChoose }: {
+    readonly sameTeam: NonNullable<ProgressionModel['sameTeam']>
+    readonly chosenTeam: string
+    readonly onChoose: (teamName: string) => void
+}) {
+    const count = countOnTeam(sameTeam, chosenTeam)
+
+    return (
+        <div className="space-y-1">
+            <label className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm">
+                <span className="shrink-0 text-muted">Team</span>
+                <select
+                    value={chosenTeam}
+                    onChange={(event) => {
+                        onChoose(event.target.value)
+                    }}
+                    className="min-h-10 min-w-0 flex-1 bg-transparent font-semibold"
+                >
+                    {sameTeam.teams.map((team) => {
+                        return <option key={team.teamName} value={team.teamName}>{team.teamName} ({team.count})</option>
+                    })}
+                </select>
+            </label>
+            <p className="text-xs text-muted">
+                {count} {count === 1 ? 'player' : 'players'} picked {chosenTeam} in Week {sameTeam.week}.
+            </p>
+        </div>
+    )
 }

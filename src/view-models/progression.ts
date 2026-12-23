@@ -39,6 +39,8 @@ export interface ProgressionWeek {
 export interface ProgressionRow {
     readonly entryId: EntryId
     readonly name: string
+    /** The team they picked in the latest week whose picks can be seen. `null` if none, or before any week is open. */
+    readonly weekTeamName: string | null
     readonly isWinner: boolean
     readonly isProvisionallyOut: boolean
     readonly cells: readonly ProgressionCell[]
@@ -51,10 +53,25 @@ export interface ProgressionSection {
     readonly rows: readonly ProgressionRow[]
 }
 
+export interface TeamCount {
+    readonly teamName: string
+    readonly crestUrl: string | null
+    readonly count: number
+}
+
+/** For “who else is on my team?”: the latest week whose picks can be seen, and how many are on each team. */
+export interface SameTeam {
+    readonly week: number
+    /** Busiest first. */
+    readonly teams: readonly TeamCount[]
+}
+
 export interface ProgressionModel {
     readonly totalEntries: number
     readonly weeks: readonly ProgressionWeek[]
     readonly sections: readonly ProgressionSection[]
+    /** `null` until the first cut-off, as nobody’s pick can be seen before then. */
+    readonly sameTeam: SameTeam | null
 }
 
 export function buildProgression(context: ViewContext): ProgressionModel {
@@ -84,15 +101,32 @@ export function buildProgression(context: ViewContext): ProgressionModel {
         return [week.number, week.cutoffAt !== null && now.getTime() >= week.cutoffAt.getTime()] as const
     }))
 
+    const teamWeek = weeks.filter((week) => {
+        return revealed.get(week.number) === true
+    }).at(-1)?.number ?? null
+    const teamCounts = new Map<string, TeamCount>()
+
     const rows: (ProgressionRow & { readonly sortWeek: number })[] = []
     for (const standing of standings.entries.values()) {
         const byWeek = new Map(standing.weeks.map((entryWeek) => {
             return [entryWeek.week, entryWeek] as const
         }))
 
+        const teamId = teamWeek === null ? null : byWeek.get(teamWeek)?.pick?.teamId ?? null
+        const weekTeamName = teamId === null ? null : teamNameOf(context, teamId)
+        if (teamId !== null && weekTeamName !== null) {
+            const soFar = teamCounts.get(weekTeamName)
+            teamCounts.set(weekTeamName, {
+                teamName: weekTeamName,
+                crestUrl: context.crestOf(teamId),
+                count: (soFar?.count ?? 0) + 1,
+            })
+        }
+
         rows.push({
             entryId: standing.entryId,
             name: context.nameOf(standing.entryId),
+            weekTeamName,
             isWinner: standing.status === 'winner',
             isProvisionallyOut: standing.status === 'provisionallyOut',
             sortWeek: standing.status === 'out' || standing.status === 'withdrawn'
@@ -129,6 +163,14 @@ export function buildProgression(context: ViewContext): ProgressionModel {
             }
         }),
         sections: sectionsOf(rows),
+        sameTeam: teamWeek === null
+            ? null
+            : {
+                week: teamWeek,
+                teams: [...teamCounts.values()].sort((left, right) => {
+                    return right.count - left.count || left.teamName.localeCompare(right.teamName)
+                }),
+            },
     }
 }
 

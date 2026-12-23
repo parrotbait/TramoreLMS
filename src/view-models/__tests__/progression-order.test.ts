@@ -6,7 +6,7 @@ import type { ProgressionRow, ProgressionSection } from '../progression'
 import { isEntryStillIn, withEntryFirst } from '../progression-order'
 
 function row(entryId: string): ProgressionRow {
-    return { entryId, name: entryId, isWinner: false, isProvisionallyOut: false, cells: [] }
+    return { entryId, name: entryId, weekTeamName: null, isWinner: false, isProvisionallyOut: false, cells: [] }
 }
 
 const sections: ProgressionSection[] = [

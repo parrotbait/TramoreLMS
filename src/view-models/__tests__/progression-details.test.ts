@@ -36,7 +36,7 @@ function pick(overrides: Partial<Extract<ProgressionCell, { kind: 'pick' }>> = {
 }
 
 function row(cells: readonly ProgressionCell[]): ProgressionRow {
-    return { entryId: 'sean', name: 'Seán', isWinner: false, isProvisionallyOut: false, cells }
+    return { entryId: 'sean', name: 'Seán', weekTeamName: null, isWinner: false, isProvisionallyOut: false, cells }
 }
 
 describe('detailsOf', () => {
