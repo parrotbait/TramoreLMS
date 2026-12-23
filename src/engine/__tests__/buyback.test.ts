@@ -3,8 +3,10 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+    BUYBACK_CLOSE_BUFFER_MS,
     computeStandings,
     isBuybackAvailable,
+    isOnlineBuybackAvailable,
     validatePick,
 } from '../index'
 import { afterWeek, buildState, cutoffOf } from '../testing/builder'
@@ -30,6 +32,33 @@ describe('Rule 3: buy-back after Week 1 only (Decision 4b)', () => {
     it('closes buy-back at the Week 2 cut-off', () => {
         const now = cutoffOf(2)
         expect(isBuybackAvailable(state, computeStandings(state, now), now, 'cat')).toBe(false)
+    })
+
+    describe('paying online', () => {
+        // A Stripe checkout lasts up to an hour. Online buy-back closes an hour before the cut-off,
+        // so a payment can never finish after the window and change a winner who was already named.
+        const justBeforeClose = new Date(cutoffOf(2).getTime() - BUYBACK_CLOSE_BUFFER_MS - 60 * 1000)
+        const justAfterClose = new Date(cutoffOf(2).getTime() - BUYBACK_CLOSE_BUFFER_MS)
+
+        it('is offered until an hour before the Week 2 cut-off', () => {
+            expect(isOnlineBuybackAvailable(state, computeStandings(state, justBeforeClose), justBeforeClose, 'cat'))
+                .toBe(true)
+        })
+
+        it('closes an hour before the Week 2 cut-off', () => {
+            expect(isOnlineBuybackAvailable(state, computeStandings(state, justAfterClose), justAfterClose, 'cat'))
+                .toBe(false)
+        })
+
+        it('leaves the admin able to record a buy-back by hand until the cut-off', () => {
+            expect(isBuybackAvailable(state, computeStandings(state, justAfterClose), justAfterClose, 'cat'))
+                .toBe(true)
+        })
+
+        it('is never offered to someone who is not a Week 1 loser', () => {
+            expect(isOnlineBuybackAvailable(state, computeStandings(state, justBeforeClose), justBeforeClose, 'ann'))
+                .toBe(false)
+        })
     })
 
     it('does not offer buy-back to a player who is still in', () => {

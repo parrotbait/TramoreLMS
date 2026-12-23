@@ -12,7 +12,7 @@ import { loadCompetitionRows } from '@/db/load'
 import { entries } from '@/db/schema'
 import { competitionNow } from '@/demo/clock'
 import { recordDemoBuyback } from '@/demo/service'
-import { computeStandings, isBuybackAvailable } from '@/engine'
+import { computeStandings, isOnlineBuybackAvailable } from '@/engine'
 import { isUuid } from '@/lib/ids'
 
 import { goToCheckout, paymentEnvironment } from './checkout-start'
@@ -75,7 +75,10 @@ export async function payAction(formData: FormData) {
     await goToStarted(await beginCheckout(await paymentEnvironment(), entry.id, 'entry'))
 }
 
-/** The buy-back button, for Week 1 losers until the Week 2 cut-off (rule 3). */
+/**
+ * The buy-back button, for Week 1 losers until an hour before the Week 2 cut-off (rule 3).
+ * The admin can record one by hand until the cut-off.
+ */
 export async function buyBackAction(formData: FormData) {
     const entryId = String(formData.get('entryId') ?? '')
     const entry = await ownEntry(entryId)
@@ -86,7 +89,7 @@ export async function buyBackAction(formData: FormData) {
     const rows = await loadCompetitionRows(getDatabase(), entry.competitionId)
     const now = competitionNow(rows.competition, new Date())
     const state = toGameState(rows)
-    if (!isBuybackAvailable(state, computeStandings(state, now), now, entry.id)) {
+    if (!isOnlineBuybackAvailable(state, computeStandings(state, now), now, entry.id)) {
         redirect('/pick')
     }
 

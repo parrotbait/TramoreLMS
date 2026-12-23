@@ -18,7 +18,12 @@ export type {
     Week,
 } from './types'
 
-export { isBuybackAvailable, isBuybackWindowOpen } from './buyback'
+export {
+    BUYBACK_CLOSE_BUFFER_MS,
+    isBuybackAvailable,
+    isBuybackWindowOpen,
+    isOnlineBuybackAvailable,
+} from './buyback'
 export { computeCutoff } from './cutoff'
 export { ENTRY_CLOSE_BUFFER_MS, areEntriesOpen, entriesCloseAt } from './entries'
 export type { FixtureResolution, TeamResult } from './fixtures'

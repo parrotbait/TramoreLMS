@@ -64,6 +64,7 @@ export function rulesContent(settings: RulesSettings): RulesContent {
                 lines: [
                     `If you go out in Week 1, you can buy back in for ${buyback}.`,
                     'You must do this before the Week 2 cut-off.',
+                    'Paying online closes 1 hour before that. After that, ask the organiser.',
                     'Your Week 1 team stays used.',
                     'You can’t buy back after any other week.',
                 ],

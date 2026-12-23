@@ -4,8 +4,8 @@
 
 import {
     availableTeams,
-    isBuybackAvailable,
     isEligibleForWeek,
+    isOnlineBuybackAvailable,
     pickNeedsReplacing,
     teamsPlayingIn,
     usedTeamWeeks,
@@ -349,7 +349,7 @@ export function buildPickScreen(context: ViewContext, entryId: EntryId, weekNumb
                 reinstated: entryWeek.reinstated,
             }]
         }),
-        buybackAvailable: isBuybackAvailable(state, standings, now, entryId),
+        buybackAvailable: isOnlineBuybackAvailable(state, standings, now, entryId),
     }
 }
 

@@ -95,6 +95,7 @@ The tick and the payment code write alerts to Admin → Alerts. The next tick em
 | Week blocked | Nobody can pick for the next week until this one settles, a result is held, and the next cut-off is within 24 hours. | Settle the held results on the Week page, or move the next cut-off. If you do nothing, everyone is auto-picked after the cut-off. |
 | Called off after the cut-off | A game was called off and we first saw it after the cut-off. Everyone who picked it is through. | Check the game was really called off before the cut-off. If it was, this may not be fair to others. |
 | Game missing from our list | The feed has a game we don’t have. Raised every 6 hours until fixed. | Check the week’s fixtures against the Premier League site. |
+| Team has no game / team has two games | A team has no game, or more than one, in a week that is still to play. Raised the moment the week opens, and again by the 6-hourly check. The week still opens. A team with no game can’t be picked. A team with two games can have its pick judged by the wrong game. | This is a big issue. Check the week’s fixtures against the Premier League site, and fix the data before the cut-off. |
 | Team has no game, or two | A team has no game, or two, in a week still to play. | Same. A team with no game can’t be picked that week. |
 | Called-off game looks back on | A game marked as called off is back in the feed at about its first time. A call-off is never undone by itself. | Check whether it is being played. Use a fixture override to set the result. |
 | Admin changed their own entry | An admin who also plays set their own result, withdrew, or recorded a buy-back for their own entry. It is allowed, and everyone is told. | Check it is right. |
@@ -120,7 +121,7 @@ Every override needs a reason. It goes in the audit log (Admin → Audit). The f
 | Task | How |
 |---|---|
 | Add a cash or Revolut player | Entries → Add player. Enter the name, email, payment method and amount. They sign in at `/signin` with that email. They don't get a welcome email. |
-| Record a cash buy-back | Entries → the player → Record buy-back. This works only for players out in Week 1, before the Week 2 cut-off. |
+| Record a cash buy-back | Entries → the player → Record buy-back. This works only for players out in Week 1, before the Week 2 cut-off. Players can pay online only until 1 hour before the cut-off. After that, this is the way. |
 | Rename a player | Entries → the player → Rename. Names are unique and up to 20 characters. |
 | Withdraw a player | Entries → the player → Withdraw, with a reason. They stop from the next week that hasn't locked. |
 | Find a player | Admin → the competition → Entries → Find a player. It searches names and emails. |
