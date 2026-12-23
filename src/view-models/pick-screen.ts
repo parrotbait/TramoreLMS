@@ -13,9 +13,12 @@ import {
 import type { EntryId, EntryWeek, Fixture, TeamId, Verdict } from '@/engine'
 import type { FormResult } from '@/feeds/form'
 import { dublinDayKey, formatDublin, formatDublinDay, formatDublinTime } from '@/lib/format'
+import { shortTeamName } from '@/lib/short-team-name'
 
 import { fixtureLabelOf, fixtureScoreLabel, fixturesOf, teamNameOf } from './context'
-import type { ViewContext } from './context'
+import type { LiveInfo, ViewContext } from './context'
+import { liveLineOf } from './live-line'
+import type { LiveMood } from './live-line'
 import { crowdLines, crowdOf, fallbackTeamName, outCauseOf } from './pick-screen-extras'
 import type { Crowd } from './pick-screen-extras'
 
@@ -33,6 +36,16 @@ export type TeamOptionState =
     | 'used'
     | 'unavailable'
 
+/** One of a team’s next games, for planning which team to save. */
+export interface NextGame {
+    readonly week: number
+    readonly opponent: string
+    readonly isHome: boolean
+}
+
+/** How many of a team’s next games are shown. */
+const NEXT_GAMES_SHOWN = 4
+
 export interface TeamOption {
     readonly id: TeamId
     readonly name: string
@@ -43,6 +56,8 @@ export interface TeamOption {
     readonly position: number | null
     /** The last few results, oldest first. Empty when there is no table to show. */
     readonly form: readonly FormResult[]
+    /** Its next few games, from next week. Only while picks are open, as that is when they help. */
+    readonly next: readonly NextGame[]
 }
 
 /**
@@ -66,12 +81,35 @@ export interface PickResult {
     readonly text: string
 }
 
+/** A game that is being played now. */
+export interface LiveFixture {
+    /** “LIVE”, or “Half time”. */
+    readonly label: string
+    /** On the game that holds the player’s pick, how it is going. `null` on every other game, and with no score yet. */
+    readonly pick: { readonly mood: LiveMood; readonly badge: string } | null
+}
+
+/** The strip under the week banner while the player’s own game is on. */
+export interface LiveStrip {
+    /** `null` when there is no score yet. */
+    readonly mood: LiveMood | null
+    readonly label: string
+    readonly teamName: string
+    readonly crestUrl: string | null
+    /** For example “Spurs 1–0 Bournemouth”, home team first. `null` when there is no score yet. */
+    readonly scoreLine: string | null
+    readonly text: string
+}
+
 export interface FixtureOption {
     readonly id: string
     /** For example “15:00”. The day is on the group it sits in. */
     readonly timeLabel: string
+    /** The final score, or the score so far while the game is on. */
     readonly scoreLabel: string | null
     readonly pickResult: PickResult | null
+    /** Set while the game is being played. */
+    readonly live: LiveFixture | null
     readonly home: TeamOption
     readonly away: TeamOption
 }
@@ -108,6 +146,8 @@ export interface PickScreenModel {
     readonly cutoffLabel: string | null
     readonly nowIso: string
     readonly status: PickScreenStatus
+    /** How the player’s own game is going, while it is on. `null` otherwise. */
+    readonly liveStrip: LiveStrip | null
     readonly currentPick: CurrentPick | null
     readonly needsRepick: boolean
     readonly fixtures: readonly FixtureOption[]
@@ -213,6 +253,7 @@ export function buildPickScreen(context: ViewContext, entryId: EntryId, weekNumb
             usedInWeek: usedIn.get(teamId) ?? null,
             position: table?.position ?? null,
             form: table?.form ?? [],
+            next: status === 'open' ? nextGamesOf(context, teamId, weekNumber) : [],
         }
     }
 
@@ -242,11 +283,22 @@ export function buildPickScreen(context: ViewContext, entryId: EntryId, weekNumb
     const hasClosed = cutoffAt !== null && now.getTime() >= cutoffAt.getTime()
     const crowd = hasClosed ? crowdOf(context, entryId, weekNumber) : null
     const yourTeamName = pick === undefined || pick.teamId === null ? null : teamNameOf(context, pick.teamId)
+    const pickedTeamId = pick?.teamId ?? null
+    const isYourGame = (fixture: Fixture) => {
+        return pickedTeamId !== null && (fixture.homeTeamId === pickedTeamId || fixture.awayTeamId === pickedTeamId)
+    }
+    const liveOf = (fixture: Fixture) => {
+        return context.liveOf?.(fixture.id) ?? null
+    }
     const optionOf = (fixture: Fixture): FixtureOption => {
+        const live = liveOf(fixture)
         return {
             id: fixture.id,
             timeLabel: formatDublinTime(fixture.kickoffAt),
-            scoreLabel: fixtureScoreLabel(fixture),
+            scoreLabel: live?.score === undefined || live.score === null
+                ? fixtureScoreLabel(fixture)
+                : `${live.score.home}–${live.score.away}`,
+            live: live === null ? null : liveFixtureOf(live, fixture, pickedTeamId),
             pickResult: pickResultOf(fixture),
             home: optionFor(fixture.homeTeamId),
             away: optionFor(fixture.awayTeamId),
@@ -260,6 +312,7 @@ export function buildPickScreen(context: ViewContext, entryId: EntryId, weekNumb
         cutoffLabel: cutoffAt === null ? null : formatDublin(cutoffAt),
         nowIso: now.toISOString(),
         status,
+        liveStrip: status === 'locked' ? liveStripOf(context, weekFixtures.find(isYourGame), pickedTeamId) : null,
         currentPick: pick === undefined
             ? null
             : {
@@ -298,6 +351,77 @@ export function buildPickScreen(context: ViewContext, entryId: EntryId, weekNumb
         }),
         buybackAvailable: isBuybackAvailable(state, standings, now, entryId),
     }
+}
+
+const LIVE_BADGES: Readonly<Record<LiveMood, string>> = {
+    winning: 'Winning',
+    level: 'Level',
+    losing: 'Losing',
+}
+
+/** How the player’s team is doing in this game right now, from its own side. */
+function yourSide(fixture: Fixture, teamId: TeamId, score: { readonly home: number; readonly away: number }) {
+    const isHome = fixture.homeTeamId === teamId
+    return { mine: isHome ? score.home : score.away, theirs: isHome ? score.away : score.home }
+}
+
+function liveFixtureOf(live: LiveInfo, fixture: Fixture, pickedTeamId: TeamId | null): LiveFixture {
+    const isYours = pickedTeamId !== null
+        && (fixture.homeTeamId === pickedTeamId || fixture.awayTeamId === pickedTeamId)
+    const label = live.isHalfTime ? 'Half time' : 'LIVE'
+    if (!isYours || live.score === null) {
+        return { label, pick: null }
+    }
+
+    const line = liveLineOf({ ...yourSide(fixture, pickedTeamId, live.score), minute: live.minute })
+    return { label, pick: { mood: line.mood, badge: LIVE_BADGES[line.mood] } }
+}
+
+function liveStripOf(
+    context: ViewContext,
+    fixture: Fixture | undefined,
+    pickedTeamId: TeamId | null,
+): LiveStrip | null {
+    if (fixture === undefined || pickedTeamId === null) {
+        return null
+    }
+
+    const live = context.liveOf?.(fixture.id) ?? null
+    if (live === null) {
+        return null
+    }
+
+    const label = live.isHalfTime ? 'Half time' : 'LIVE'
+    const base = { label, teamName: teamNameOf(context, pickedTeamId), crestUrl: context.crestOf(pickedTeamId) }
+    if (live.score === null) {
+        return { ...base, mood: null, scoreLine: null, text: 'Your game is on.' }
+    }
+
+    const line = liveLineOf({ ...yourSide(fixture, pickedTeamId, live.score), minute: live.minute })
+    const home = teamNameOf(context, fixture.homeTeamId)
+    const away = teamNameOf(context, fixture.awayTeamId)
+    return { ...base, mood: line.mood, scoreLine: `${home} ${live.score.home}–${live.score.away} ${away}`, text: line.text }
+}
+
+/** A team’s next games after this week, in order. A game that has been moved is left out, as it has no week. */
+function nextGamesOf(context: ViewContext, teamId: TeamId, weekNumber: number): readonly NextGame[] {
+    return context.state.fixtures
+        .filter((fixture) => {
+            const isTheirs = fixture.homeTeamId === teamId || fixture.awayTeamId === teamId
+            return isTheirs && fixture.week > weekNumber && fixture.state.kind !== 'postponed'
+        })
+        .sort((left, right) => {
+            return left.week - right.week
+        })
+        .slice(0, NEXT_GAMES_SHOWN)
+        .map((fixture) => {
+            const isHome = fixture.homeTeamId === teamId
+            return {
+                week: fixture.week,
+                opponent: shortTeamName(teamNameOf(context, isHome ? fixture.awayTeamId : fixture.homeTeamId)),
+                isHome,
+            }
+        })
 }
 
 function statusOf(

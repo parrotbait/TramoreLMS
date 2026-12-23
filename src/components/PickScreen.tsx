@@ -10,7 +10,16 @@ import { useCallback, useEffect, useOptimistic, useState, useTransition } from '
 import type { ReactNode } from 'react'
 
 import { SubmitButton } from '@/components/SubmitButton'
-import type { FixtureDay, FixtureOption, HistoryItem, PickResult, PickScreenModel, TeamOption } from '@/view-models/pick-screen'
+import type {
+    FixtureDay,
+    FixtureOption,
+    HistoryItem,
+    LiveFixture,
+    LiveStrip,
+    PickResult,
+    PickScreenModel,
+    TeamOption,
+} from '@/view-models/pick-screen'
 
 import { selectedStyleFor } from '@/theme/club-colours'
 
@@ -28,6 +37,9 @@ interface PickScreenProps {
     readonly buybackAction?: () => Promise<void>
     readonly buybackFeeLabel: string
 }
+
+/** How often the pick screen looks again, while picks are closed and games are being played. */
+const LIVE_REFRESH_MS = 60_000
 
 interface Toast {
     readonly id: number
@@ -49,7 +61,7 @@ export function PickScreen({ model, pickAction, buybackAction, buybackFeeLabel }
         router.refresh()
     }, [router])
     useEffect(() => {
-        if (model.status !== 'open') {
+        if (model.status !== 'open' && model.status !== 'locked') {
             return
         }
 
@@ -61,6 +73,23 @@ export function PickScreen({ model, pickAction, buybackAction, buybackFeeLabel }
         document.addEventListener('visibilitychange', onVisible)
         return () => {
             document.removeEventListener('visibilitychange', onVisible)
+        }
+    }, [model.status, refresh])
+
+    // Once picks have closed, the games start, and the score changes. Look again every minute
+    // while the tab is showing. A game that has not started yet does not cost anything.
+    useEffect(() => {
+        if (model.status !== 'locked') {
+            return
+        }
+
+        const timer = setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                refresh()
+            }
+        }, LIVE_REFRESH_MS)
+        return () => {
+            clearInterval(timer)
         }
     }, [model.status, refresh])
 
@@ -113,6 +142,8 @@ export function PickScreen({ model, pickAction, buybackAction, buybackFeeLabel }
                         belowWeek={<PickRow model={model} />}
                     />
                 )}
+
+            {model.liveStrip === null ? null : <LiveStripView strip={model.liveStrip} />}
 
             {model.buybackAvailable && buybackAction !== undefined
                 ? <BuybackBanner action={buybackAction} feeLabel={buybackFeeLabel} />
@@ -303,8 +334,12 @@ function FixtureRow({ fixture, selectedTeamId, isLocked, onChoose }: {
     return (
         <li className="p-2">
             <div className="flex items-center justify-between px-1 pb-1.5">
-                <span className="text-sm font-bold tabular-nums">{fixture.timeLabel}</span>
-                <PickResultBadge result={fixture.pickResult} />
+                {fixture.live === null
+                    ? <span className="text-sm font-bold tabular-nums">{fixture.timeLabel}</span>
+                    : <LiveLabel label={fixture.live.label} />}
+                {fixture.live?.pick === undefined || fixture.live.pick === null
+                    ? <PickResultBadge result={fixture.pickResult} />
+                    : <LiveBadge pick={fixture.live.pick} />}
             </div>
             <div className="flex items-stretch gap-1">
                 <TeamButton
@@ -321,7 +356,116 @@ function FixtureRow({ fixture, selectedTeamId, isLocked, onChoose }: {
                     onChoose={onChoose}
                 />
             </div>
+            <NextGames home={fixture.home} away={fixture.away} />
         </li>
+    )
+}
+
+/** “LIVE” with a pulsing dot while a game is on, or “Half time” with a still one. */
+export function LiveLabel({ label }: { readonly label: string }) {
+    const isPulsing = label === 'LIVE'
+
+    return (
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide">
+            <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full bg-form-loss ${isPulsing ? 'animate-pulse motion-reduce:animate-none' : ''}`}
+            />
+            {label}
+        </span>
+    )
+}
+
+/** How the player’s pick is doing in this game. Gold only when winning, because a draw is out. */
+function LiveBadge({ pick }: { readonly pick: NonNullable<LiveFixture['pick']> }) {
+    const style = pick.mood === 'winning' ? 'bg-gold font-bold text-on-gold' : 'bg-maroon font-bold text-on-maroon'
+
+    return <span className={`rounded-full px-2 py-0.5 text-right text-xs ${style}`}>{pick.badge}</span>
+}
+
+/** Under the week banner while the player’s own game is on: the score, and what it means. */
+export function LiveStripView({ strip }: { readonly strip: LiveStrip }) {
+    const tone = strip.mood === 'winning' ? 'border-gold' : strip.mood === null ? 'border-line' : 'border-maroon'
+
+    return (
+        <section role="status" className={`rounded-2xl border-2 bg-subtle px-3 py-2 ${tone}`}>
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+                <LiveLabel label={strip.label} />
+                <TeamCrest name={strip.teamName} src={strip.crestUrl} size={20} />
+                {strip.scoreLine === null ? null : <strong>{strip.scoreLine}</strong>}
+            </p>
+            <p className="mt-0.5 font-bold">{strip.text}</p>
+        </section>
+    )
+}
+
+/** How many weeks of games “Next games” shows. */
+const NEXT_WEEKS_SHOWN = 4
+
+/**
+ * A small “Next games” link under a game. Open, it lists each team’s next opponents under its own
+ * team button, on the same columns, with the week once in the middle. For planning which team to save.
+ */
+export function NextGames({ home, away }: { readonly home: TeamOption; readonly away: TeamOption }) {
+    const weeks = [...new Set([...home.next, ...away.next].map((game) => {
+        return game.week
+    }))].sort((left, right) => {
+        return left - right
+    }).slice(0, NEXT_WEEKS_SHOWN)
+    if (weeks.length === 0) {
+        return null
+    }
+
+    return (
+        <details className="group mt-1.5">
+            <summary className="cursor-pointer list-none px-1 py-1 text-xs font-semibold text-maroon [&::-webkit-details-marker]:hidden">
+                Next games
+                <span aria-hidden="true" className="group-open:hidden"> ▾</span>
+                <span aria-hidden="true" className="hidden group-open:inline"> ▴</span>
+            </summary>
+            <div className="mt-1 grid grid-cols-[1fr_3.5rem_1fr] gap-x-1 gap-y-1.5 rounded-xl bg-subtle py-2 text-xs">
+                {weeks.map((week) => {
+                    return (
+                        <NextGamesRow
+                            key={week}
+                            week={week}
+                            home={home.next.find((game) => {
+                                return game.week === week
+                            })}
+                            away={away.next.find((game) => {
+                                return game.week === week
+                            })}
+                        />
+                    )
+                })}
+            </div>
+        </details>
+    )
+}
+
+function NextGamesRow({ week, home, away }: {
+    readonly week: number
+    readonly home: TeamOption['next'][number] | undefined
+    readonly away: TeamOption['next'][number] | undefined
+}) {
+    return (
+        <>
+            <NextGameCell game={home} />
+            <span className="text-center text-[11px] font-semibold text-muted">Wk {week}</span>
+            <NextGameCell game={away} />
+        </>
+    )
+}
+
+function NextGameCell({ game }: { readonly game: TeamOption['next'][number] | undefined }) {
+    if (game === undefined) {
+        return <span className="truncate pl-2.5 text-muted">No game</span>
+    }
+
+    return (
+        <span className="truncate pl-2.5">
+            {game.opponent} <span className="text-muted">({game.isHome ? 'H' : 'A'})</span>
+        </span>
     )
 }
 

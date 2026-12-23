@@ -32,6 +32,9 @@ import { paymentEnvironment } from '@/payments/checkout-start'
 import { checkPendingEntryWithStripe } from '@/payments/service'
 import type { ViewContext } from '@/view-models/context'
 
+import { liveLookupFor } from './live'
+import { liveMatchesAround } from './live-cache'
+
 export const ENTRY_COOKIE = 'lms_entry'
 
 export type PlayerPage =
@@ -97,6 +100,10 @@ export const loadPlayerPage = cache(async (): Promise<PlayerPage> => {
     const rows = await loadCompetitionRows(db, entry.competitionId)
     const state = toGameState(rows)
     const clock = competitionNow(rows.competition, now)
+    // While a game might be on, ask for its score. Outside games this does nothing at all.
+    const liveOf = await liveLookupFor(rows.fixtures, rows.competition.isDemo, clock, () => {
+        return liveMatchesAround(clock)
+    })
 
     const names = new Map(rows.entries.map((row) => {
         return [row.id, row.displayName] as const
@@ -144,6 +151,7 @@ export const loadPlayerPage = cache(async (): Promise<PlayerPage> => {
             standingOf: (teamId) => {
                 return table.get(teamId) ?? null
             },
+            ...(liveOf === undefined ? {} : { liveOf }),
         },
         currentWeek: openedWeeks.length === 0 ? null : Math.max(...openedWeeks),
         prizeCents: rows.competition.prizeCents,

@@ -9,6 +9,7 @@
 import { isBuybackWindowOpen, isEligibleForWeek, splitPrize } from '@/engine'
 import type { EntryStanding, Fixture, TeamId } from '@/engine'
 import { dublinDayKey, formatDublin, formatDublinDay, formatDublinTime, formatEuro } from '@/lib/format'
+import { shortTeamName } from '@/lib/short-team-name'
 import { fixtureScoreLabel, fixturesOf, teamNameOf } from '@/view-models/context'
 import type { ViewContext } from '@/view-models/context'
 
@@ -347,28 +348,7 @@ export function fixturesImageModel(
     }
 }
 
-/** The names people say, so a fixture row fits. Any club not listed keeps its name. */
-const SHORT_TEAM_NAMES: Readonly<Record<string, string>> = {
-    'Brighton & Hove Albion': 'Brighton',
-    'Brighton and Hove Albion': 'Brighton',
-    'Coventry City': 'Coventry',
-    'Hull City': 'Hull',
-    'Ipswich Town': 'Ipswich',
-    'Leeds United': 'Leeds',
-    'Leicester City': 'Leicester',
-    'Manchester City': 'Man City',
-    'Manchester United': 'Man Utd',
-    'Newcastle United': 'Newcastle',
-    'Nottingham Forest': 'Nott’m Forest',
-    'Sheffield United': 'Sheffield Utd',
-    'Tottenham Hotspur': 'Spurs',
-    'West Ham United': 'West Ham',
-    'Wolverhampton Wanderers': 'Wolves',
-}
-
-export function shortTeamName(fullName: string): string {
-    return SHORT_TEAM_NAMES[fullName] ?? fullName
-}
+export { shortTeamName }
 
 function winnerLine(context: ViewContext, settings: ShareSettings): string | null {
     const { outcome } = context.standings

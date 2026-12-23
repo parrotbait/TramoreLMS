@@ -8,7 +8,7 @@
 //   locked   → cut-off passed, auto-assign ran, picks are revealed
 //   settled  → results are in
 
-import type { PickValidation } from '@/engine'
+import type { Fixture, PickValidation } from '@/engine'
 import { crestUrlOf } from '@/lib/crests'
 import type { ViewContext } from '@/view-models/context'
 
@@ -63,8 +63,11 @@ export function finalWeekOf(): number {
 }
 
 export function viewContextOf(session: PreviewSession): ViewContext {
+    const state = session.competition.state
     return {
-        state: session.competition.state,
+        // The simulation opens one week at a time. The screens also see the weeks to come, as the real site does,
+        // so “Next games” has something to show. They change nothing in the simulation.
+        state: { ...state, fixtures: [...state.fixtures, ...upcomingFixtures(session)] },
         standings: session.competition.standings(session.now),
         now: session.now,
         nameOf: (entryId) => {
@@ -76,6 +79,49 @@ export function viewContextOf(session: PreviewSession): ViewContext {
         crestOf: (teamId) => {
             return crestUrlOf(teamId)
         },
+        // While the matches are being played, every game is live with a made-up score.
+        ...(session.phase === 'locked' ? { liveOf: madeUpLiveScores(session.seed) } : {}),
+    }
+}
+
+/** The games of the weeks after this one, from the season the preview plays. */
+function upcomingFixtures(session: PreviewSession): readonly Fixture[] {
+    const weeks = Array.from({ length: finalWeekOf() - session.timeline.weekNumber }, (_, index) => {
+        return session.timeline.weekNumber + 1 + index
+    })
+
+    return weeks.flatMap((week) => {
+        return (session.season.matchdays[START_MATCHDAY + week - 2]?.fixtures ?? []).map((seed): Fixture => {
+            return {
+                id: `w${week}-${seed.homeTeamId}-${seed.awayTeamId}`,
+                week,
+                homeTeamId: seed.homeTeamId,
+                awayTeamId: seed.awayTeamId,
+                kickoffAt: seed.kickoffAt,
+                state: { kind: 'scheduled' },
+            }
+        })
+    })
+}
+
+/**
+ * A score for each game, the same every time for the same season. A few are at half time, and a few
+ * have no score yet, so every look of the live strip can be seen.
+ */
+function madeUpLiveScores(seed: number): NonNullable<ViewContext['liveOf']> {
+    return (fixtureId) => {
+        const hash = [...`${seed}:${fixtureId}`].reduce((sum, character) => {
+            return (sum * 31 + character.charCodeAt(0)) % 1_000_003
+        }, 7)
+        if (hash % 9 === 0) {
+            return { score: null, isHalfTime: false, minute: null }
+        }
+
+        return {
+            score: { home: hash % 4, away: Math.floor(hash / 4) % 4 },
+            isHalfTime: hash % 5 === 0,
+            minute: null,
+        }
     }
 }
 

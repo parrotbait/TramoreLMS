@@ -13,6 +13,15 @@ export interface TeamStanding {
     readonly form: readonly FormResult[]
 }
 
+/** A game that is being played now. */
+export interface LiveInfo {
+    /** The score right now, or `null` if the feed has not given one. */
+    readonly score: { readonly home: number; readonly away: number } | null
+    readonly isHalfTime: boolean
+    /** The match minute, when the feed gives it. Nothing needs it yet, so it may be `null`. */
+    readonly minute: number | null
+}
+
 export interface ViewContext {
     readonly state: GameState
     readonly standings: Standings
@@ -23,6 +32,8 @@ export interface ViewContext {
     readonly crestOf: (teamId: TeamId) => string | null
     /** The club’s league position and form. Left out, or `null`, when there is no table to show. */
     readonly standingOf?: (teamId: TeamId) => TeamStanding | null
+    /** The game with this id, if it is being played now. Left out, or `null`, when it is not. */
+    readonly liveOf?: (fixtureId: string) => LiveInfo | null
 }
 
 export function teamNameOf(context: ViewContext, teamId: TeamId | null): string {
